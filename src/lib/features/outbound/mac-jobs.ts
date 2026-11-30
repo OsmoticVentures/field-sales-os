@@ -1,6 +1,7 @@
 /**
- * Juan's email drafts are written on his Max plan, never the app's metered key
- * (Juan, 2026-11-30: "I need e-mail to be drafted from my regular account").
+ * Every rep's email drafts are written on Juan's Max plan, never the app's
+ * metered key (Juan, 2026-11-30: "I need e-mail to be drafted from my regular
+ * account"; then: "Kyle's side not on API please").
  *
  * A tap that drafts an email files one job in nb_note_reads (supabase 0118).
  * The Mac's reader (bridges/nutribiotic/note_reader.py) claims it, runs the
@@ -8,11 +9,12 @@
  * writes the outcome back. Laptop open, the tap waits for that outcome as it
  * did before. Lid shut, the job waits on the server and the tap answers
  * "queued"; the draft lands on Outbound once the Mac is back. There is no key
- * fallback here. Another rep's drafts stay on the API, untouched.
+ * fallback here. The job carries the rep who tapped, and the Mac runs it as
+ * that rep, so currentUser() keeps each draft inside that rep's own book.
  */
 import "server-only";
 import { macAwake, sb } from "../../core/ai/mac";
-import { currentUserId, DEFAULT_USER } from "../../core/user";
+import { currentUser } from "../../core/user";
 
 export type MacJob =
   | { kind: "email_only"; account_id: string }
@@ -29,15 +31,14 @@ const POLL_MS = 2_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** True when this request's email is written on the Max plan: Juan's, from the deployed app. */
+/** True when this request's email goes to the Mac: any rep, from the deployed app. */
 export async function draftsOnMax(): Promise<boolean> {
-  if (process.env.NB_AI_CLI === "1") return false; // already on the Mac
-  return (await currentUserId().catch(() => null)) === DEFAULT_USER;
+  return process.env.NB_AI_CLI !== "1"; // on the Mac already, it is written right here
 }
 
 /** The job already waiting for this same tap, so a second tap files nothing new. */
-async function openJob(job: MacJob): Promise<string | null> {
-  const q = `nb_note_reads?select=id&status=in.(pending,reading)&spec->job->>kind=eq.${encodeURIComponent(job.kind)}&spec->job->>account_id=eq.${encodeURIComponent(job.account_id)}&limit=1`;
+async function openJob(job: MacJob, rep: string): Promise<string | null> {
+  const q = `nb_note_reads?select=id&status=in.(pending,reading)&spec->job->>rep=eq.${encodeURIComponent(rep)}&spec->job->>kind=eq.${encodeURIComponent(job.kind)}&spec->job->>account_id=eq.${encodeURIComponent(job.account_id)}&limit=1`;
   const res = await sb(q);
   if (!res.ok) return null;
   const [row] = (await res.json()) as { id: string }[];
@@ -57,8 +58,9 @@ async function fileJob(job: MacJob, rep: string): Promise<string> {
 
 /** File the job and, laptop open, wait for its outcome. Never calls a model here. */
 export async function runOnMax<R>(job: MacJob): Promise<R | Queued> {
-  const rep = await currentUserId();
-  const id = (await openJob(job)) ?? (await fileJob(job, rep));
+  // currentUser(), not the bare id: a request with no live rep behind it files nothing.
+  const rep = (await currentUser()).id;
+  const id = (await openJob(job, rep)) ?? (await fileJob(job, rep));
   if (!(await macAwake())) return { status: "queued" };
 
   const start = Date.now();

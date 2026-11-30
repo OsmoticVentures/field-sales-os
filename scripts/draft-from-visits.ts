@@ -31,6 +31,7 @@ import { loadAskInputs } from "../src/lib/features/outbound/actions";
 import { composeAsk } from "../src/lib/features/outbound/compose";
 import { FOLLOW_UP_TARGET, insertAskDraft } from "../src/lib/features/outbound/dal";
 import { laDay } from "../src/lib/core/once-server";
+import { myOwnerId } from "../src/lib/core/user";
 import { AI_CAP_MESSAGE, AI_CREDITS_MESSAGE, AI_LEDGER_DOWN_MESSAGE } from "../src/lib/core/ai/core";
 
 process.env.NB_SCRIPT_USER ??= "juan";
@@ -40,7 +41,10 @@ const H = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
 
 const SWEEP_DAYS = 3;
 const MAX_TRIES = 3;
-const STATE = process.env.VISIT_SWEEP_STATE ?? `${process.env.HOME}/agency/bridges/nutribiotic/.visit-draft-sweep.json`;
+// One state file per rep: each rep's pass counts tries for its own notes only.
+const STATE =
+  process.env.VISIT_SWEEP_STATE ??
+  `${process.env.HOME}/agency/bridges/nutribiotic/.visit-draft-sweep${process.env.NB_SCRIPT_USER === "juan" ? "" : `-${process.env.NB_SCRIPT_USER}`}.json`;
 
 /** The AI is out, for every note alike. Says nothing about this note. */
 const aiOut = (reason?: string) =>
@@ -113,11 +117,24 @@ async function sweep() {
   }
   if (!candidates.length) return console.log(`sweep: ${recent.length} notes, nothing owed`);
 
+  // This rep's book only (an unowned account is open to both, as loadAskInputs):
+  // another rep's notes are that rep's own pass, and cost this one no tries.
+  const me = await myOwnerId();
+  const owners = await get<{ id: string; hubspot_owner_id: string | null }[]>(
+    `nb_accounts?select=id,hubspot_owner_id&id=in.(${[...new Set(candidates.map((c) => c.account_id))].join(",")})`,
+  );
+  const ownerOf = new Map(owners.map((o) => [o.id, o.hubspot_owner_id]));
+  const mine = candidates.filter((c) => {
+    const o = ownerOf.get(c.account_id!) ?? null;
+    return o === null || o === me;
+  });
+  if (!mine.length) return console.log(`sweep: ${recent.length} notes, none owed in this rep's book`);
+
   const state: Record<string, { tries: number; at: string }> = existsSync(STATE)
     ? JSON.parse(readFileSync(STATE, "utf8"))
     : {};
   for (const [id, s] of Object.entries(state)) if (s.at < since) delete state[id]; // the bound
-  for (const tp of candidates) {
+  for (const tp of mine) {
     const tries = state[tp.id]?.tries ?? 0;
     if (tries >= MAX_TRIES) continue;
     const before = state[tp.id];
