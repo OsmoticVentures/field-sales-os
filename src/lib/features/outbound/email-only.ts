@@ -16,7 +16,8 @@
  * Juan's is written on his Max plan only, by the Mac (mac-jobs.ts runs this
  * function there through scripts/mac-job.ts); another rep's on the app's key.
  * Filed under EMAIL_ONLY_PLAY, which bridges/nutribiotic/order_watch.py
- * holds out of Outlook Drafts. Nothing here sends.
+ * holds out of Outlook Drafts until he taps Open in Outlook, which saves it
+ * there with its files (api/outbound/outlook). Nothing here sends.
  */
 import "server-only";
 import { CONVERSATION_KINDS, RECENT_TOUCH_DAYS, laDay } from "../prospect/sdr-score";
