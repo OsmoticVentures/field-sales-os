@@ -241,6 +241,15 @@ export function EmailOnlyButton({ accountId, title, className }: { accountId: st
       </Link>
     );
   }
+  if (result?.status === "queued") {
+    // Lid shut: the laptop writes it on the Max plan when it is back, then it is on Outbound.
+    return (
+      <span aria-label={`${title}'s email is queued`} className={`${className} !px-2.5 text-[#8A928C]`}>
+        <Ico name="clock" size={13} />
+        Queued
+      </span>
+    );
+  }
   const reason = (result?.status === "not_written" && result.reason) || error;
   return (
     <>
@@ -253,7 +262,7 @@ export function EmailOnlyButton({ accountId, title, className }: { accountId: st
       >
         {busy ? "Drafting" : "Email only"}
       </button>
-      {reason && <p className="basis-full text-[13px] font-medium text-[#8A2E2E]">{reason}</p>}
+      {reason && <p className="basis-full text-[13px] text-[#8A928C]">{reason}</p>}
     </>
   );
 }

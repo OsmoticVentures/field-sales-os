@@ -20,7 +20,7 @@ const CLAIM_MS = 9_000;
 const ANSWER_MS = 120_000;
 const POLL_MS = 1_500;
 
-async function sb(path: string, init: RequestInit = {}): Promise<Response> {
+export async function sb(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`${SB_URL}/rest/v1/${path}`, {
     ...init,
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", ...init.headers },

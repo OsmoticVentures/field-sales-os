@@ -38,7 +38,7 @@ function newKey(): string {
 type PostResult = {
   ok: boolean;
   error?: string;
-  result?: { status: "drafted" | "already_queued" | "not_written"; reason?: string };
+  result?: { status: "drafted" | "already_queued" | "queued" | "not_written"; reason?: string };
 };
 
 async function postJson(path: string, body: unknown): Promise<PostResult> {
@@ -170,7 +170,7 @@ export function ReturnSuggestions({
       }
       setWhyOpenId(null);
       setWhy("");
-      settle(s, result.status === "already_queued" ? "Already queued" : "Drafted");
+      settle(s, result.status === "already_queued" ? "Already queued" : result.status === "queued" ? "Queued" : "Drafted");
     } catch {
       setErrorById((m) => ({ ...m, [s.accountId]: "Not drafted. Try again." }));
     } finally {

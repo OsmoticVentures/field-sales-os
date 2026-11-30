@@ -139,6 +139,16 @@ function DraftTile({ accountId, leave }: { accountId: string; leave: (href: stri
       </LeaveLink>
     );
   }
+  if (result?.status === "queued") {
+    return (
+      <span className={tileCls}>
+        <span className={tileIcon}>
+          <Ico name="clock" size={24} />
+        </span>
+        Queued
+      </span>
+    );
+  }
   const reason = (result?.status === "not_written" && result.reason) || error;
   return (
     <button type="button" onClick={run} disabled={busy} className={`${tileCls} disabled:opacity-60`}>

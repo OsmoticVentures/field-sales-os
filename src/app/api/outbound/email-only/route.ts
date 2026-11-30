@@ -1,16 +1,17 @@
 /**
  * Route's "Email only" tap on a stop: find the angle and file one draft on
- * Outbound, never Outlook Drafts (email-only.ts). Calls the model, writes
- * one nb_outbound_drafts row, so it takes an Idempotency-Key like every
+ * Outbound, never Outlook Drafts (email-only.ts). Juan's goes to his laptop
+ * on the Max plan (mac-jobs.ts), never the key. Writes one nb_outbound_drafts row, so it takes an Idempotency-Key like every
  * other write route.
  */
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { draftEmailOnly } from "../../../../lib/features/outbound/email-only";
 import { captureError } from "@/lib/core/errors";
+import { draftsOnMax, runOnMax } from "../../../../lib/features/outbound/mac-jobs";
 
 export const runtime = "nodejs";
-// Up to two compose attempts, each on the laptop (up to two minutes) or the key.
+// Juan's is written by his laptop on the Max plan; the tap waits for it up to ~3 minutes.
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
@@ -29,7 +30,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { result, replayed } = await withIdempotency(`outbound:email-only:${key}`, () => draftEmailOnly(body.account_id!));
+    const { result, replayed } = await withIdempotency(`outbound:email-only:${key}`, async () =>
+      (await draftsOnMax()) ? runOnMax({ kind: "email_only", account_id: body.account_id! }) : draftEmailOnly(body.account_id!),
+    );
     return Response.json({ ok: true, result, replayed });
   } catch (e) {
     captureError(e, "/api/outbound/email-only");

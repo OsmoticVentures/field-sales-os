@@ -60,7 +60,7 @@ export async function noteCreditsOut(): Promise<void> {
     p_fingerprint: `aicap-credits-${day}`,
     p_kind: "server",
     p_route: "/ai/credits",
-    p_message: "AI credits ran out. Notes still file while your laptop is online. Visit emails stop drafting until you add credits at console.anthropic.com/settings/billing.",
+    p_message: "AI credits ran out. Notes and email drafts still run on your laptop. Finding contacts and reading photos stop until you add credits at console.anthropic.com/settings/billing.",
     p_top_frame: "noteCreditsOut",
     p_stack: "",
     p_rep_id: null,

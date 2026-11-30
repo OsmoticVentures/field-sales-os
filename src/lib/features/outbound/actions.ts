@@ -19,6 +19,7 @@ import { asksCollide, composeAsk } from "./compose";
 import { getVoiceContext, insertAskDraft, listAskKeys } from "./dal";
 
 export type DraftAccountPitchResult =
+  | { status: "queued" }
   | { status: "drafted" }
   | { status: "already_queued" }
   | { status: "not_written"; reason: string };

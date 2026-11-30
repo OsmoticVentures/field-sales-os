@@ -441,7 +441,7 @@ function AddToSdr({ accountId }: { accountId: string }) {
   );
 }
 
-export type DraftPitchResult = { status: "drafted" | "already_queued" | "not_written"; reason?: string };
+export type DraftPitchResult = { status: "drafted" | "already_queued" | "queued" | "not_written"; reason?: string };
 
 /**
  * Draft outreach, on the spot. Ported from the NutriBiotic OS's account
@@ -490,6 +490,14 @@ export function useDraftOutreach(accountId: string) {
 function DraftOutreachButton({ accountId }: { accountId: string }) {
   const { busy, result, error, run } = useDraftOutreach(accountId);
 
+  if (result?.status === "queued") {
+    return (
+      <span className={`inline-flex min-h-11 items-center gap-1.5 rounded-md bg-[#EEECE3] px-3.5 py-2 text-[14px] font-medium text-[#8A928C]`}>
+        <Ico name="clock" size={14} />
+        Queued
+      </span>
+    );
+  }
   if (result?.status === "drafted" || result?.status === "already_queued") {
     return (
       <Link

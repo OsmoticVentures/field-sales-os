@@ -46,8 +46,9 @@ export async function createViaCli(params: Anthropic.MessageCreateParamsNonStrea
     "--no-session-persistence",
     "--system-prompt", textOf(params.system ?? ""),
   ];
+  // Every way the child could reach a metered account is stripped, as decide.subscription_env().
   const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
+  for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"]) delete env[k];
   const stdout = await new Promise<string>((resolve, reject) => {
     execFile(claudeBin(), args, { env, cwd: process.env.HOME, timeout: TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, (err, out, errOut) => {
       if (err) reject(new Error(`claude: ${String(errOut || err.message).slice(-200)}`));

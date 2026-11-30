@@ -13,8 +13,9 @@
  *
  * Same composer and the same grounding gate as every other draft
  * (compose.ts): the email may only reword the angle and the notes given.
- * Written on his laptop's Max plan when it is open (core/ai/mac.ts), the
- * app's key otherwise. Filed under EMAIL_ONLY_PLAY, which bridges/nutribiotic/order_watch.py
+ * Juan's is written on his Max plan only, by the Mac (mac-jobs.ts runs this
+ * function there through scripts/mac-job.ts); another rep's on the app's key.
+ * Filed under EMAIL_ONLY_PLAY, which bridges/nutribiotic/order_watch.py
  * holds out of Outlook Drafts. Nothing here sends.
  */
 import "server-only";
@@ -31,7 +32,9 @@ export type Angle = "revival" | "recent";
 export type EmailOnlyResult =
   | { status: "drafted"; angle: Angle }
   | { status: "already_queued"; angle: Angle }
-  | { status: "not_written"; angle: Angle | null; reason: string };
+  | { status: "not_written"; angle: Angle | null; reason: string }
+  /** Filed for the Mac while the laptop is shut; it drafts once the laptop is back. */
+  | { status: "queued" };
 
 const REVIVAL_ASK = "Send them the NutriBiotic Portfolio and say I am here for them, to help them decide what is best for their clients.";
 const RECENT_ASK = "Follow up on what was set in our recent meetings and calls, and move it to the next step they name.";
@@ -86,7 +89,6 @@ export async function draftEmailOnly(accountId: string): Promise<EmailOnlyResult
     account: { id: account.id, name: account.name, city: account.city, email: account.email },
     contacts,
     voice,
-    onMac: true,
   });
   if (!composed.written) return { status: "not_written", angle, reason: composed.reason };
   await insertAskDraft({ account_id: accountId, ask, composed, play_key: EMAIL_ONLY_PLAY });
