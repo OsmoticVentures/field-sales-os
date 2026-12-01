@@ -976,13 +976,13 @@ function RouteDay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lunchAfter, activeDay, settled, legState]);
 
-  // A stop with a stated time that the order makes late (a stop added or
-  // moved ahead of it) goes back in where its time falls. If it is still late
-  // in that order, the day cannot fit everything before it: the lowest
-  // potential account ahead of it comes off the drive onto the same day's SDR
-  // list, one per pass, until the stated time is kept. Settles: a placement
-  // the same rest places the same way is never written twice, and every pass
-  // that moves a stop leaves one fewer to move.
+  // A stop with a locked time that the order makes late (a stop added or
+  // moved ahead of it, a lock set where the day cannot reach it) goes in
+  // where its time can be kept, earlier, never later. If it is still late
+  // there, the stops ahead of it cannot all fit before it: the lowest
+  // potential one that is not held goes to the back of the day, one per
+  // pass, until the locked time is kept. Settles: a locked stop only ever
+  // moves earlier and every pass leaves one fewer stop ahead of it.
   const lateKey = schedule ? [...schedule.missedAnchors].sort().join("|") : "";
   useEffect(() => {
     if (!settled || !lateKey || legState !== "ok" || activeDay < laTodayIso()) return;
@@ -1005,16 +1005,17 @@ function RouteDay({
       ...head,
       ...placeByTime(rest, timed, pointOfRouted, routeStart, minutesOfDay(prefs.depart), prefs.dwellMinutes, timeOfEntry),
     ];
-    if (next.length !== draft.length || next.some((e, i) => e !== draft[i])) {
+    const earlier = timed.every((x) => next.indexOf(x.entry) <= draft.indexOf(x.entry));
+    if (earlier && (next.length !== draft.length || next.some((e, i) => e !== draft[i]))) {
       patchDraft(activeDay, next);
       return;
     }
 
-    // Still late where it falls: the earliest late stop sets the cut.
+    // Still late where it can go: the earliest late stop sets the cut, and a
+    // stop ahead of it that holds no time of its own goes to the back.
     const firstLate = Math.min(...timed.map((x) => routedIndex.get(idOf(x.entry)) ?? Infinity));
     const candidates = routed.slice(0, Number.isFinite(firstLate) ? firstLate : 0).filter(
-      (r): r is Extract<RouteStopView, { type: "account" }> =>
-        r.type === "account" && !doneIds.has(r.id) && !timeOfEntry(r.id) && stopTimes[sdrMovedKey(r.id)] !== SDR_KEPT,
+      (r): r is Extract<RouteStopView, { type: "account" }> => r.type === "account" && !doneIds.has(r.id) && !timeOfEntry(r.id),
     );
     if (candidates.length === 0) return;
     const pick = [...candidates].sort(
@@ -1023,34 +1024,20 @@ function RouteDay({
         (x.account.trailing_12m_revenue ?? 0) - (y.account.trailing_12m_revenue ?? 0) ||
         (x.account.lifetime_revenue ?? 0) - (y.account.lifetime_revenue ?? 0),
     )[0];
-    moveToSdr(pick.id);
+    const moved = draft.find((e) => idOf(e) === pick.id);
+    if (!moved) return;
+    const without = draft.filter((e) => e !== moved);
+    // The back of the day is before the night's hotel, when the day ends at one.
+    let back = without.length;
+    while (back > 0) {
+      const e = without[back - 1];
+      if (typeof e === "string" || e.kind !== "hotel") break;
+      back--;
+    }
+    patchDraft(activeDay, [...without.slice(0, back), moved, ...without.slice(back)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lateKey, legState, pathKey, activeDay, settled]);
 
-  /** Off the day's drive and onto the same day's SDR list as a call. The
-   *  stop stays on the list, crossed off, until the rep puts it back. */
-  function moveToSdr(id: string) {
-    const day = activeDay;
-    const key = sdrMovedKey(id);
-    const setMark = (value: string) =>
-      setData((prev) => {
-        const times = { ...(prev.times[day] ?? {}), [key]: value };
-        postJson("/api/route/stop-times", { day, times }).catch(() => {});
-        return { ...prev, times: { ...prev.times, [day]: times } };
-      });
-    setMark("");
-    postJson<{ ok: boolean; result?: { id?: string } }>("/api/prospect/schedule", {
-      account_id: id,
-      kind: "call",
-      scheduled_date: day,
-      priority: "high",
-      notes: "Moved off the route to keep a stated time",
-    })
-      .then((res) => {
-        if (res.ok && res.result?.id) setMark(res.result.id);
-      })
-      .catch(() => {});
-  }
   /** Back on the drive; its SDR call is skipped, and it is never moved again
    *  that day. */
   function keepOnRoute(id: string) {
@@ -1359,24 +1346,41 @@ function RouteDay({
       const order = optimizedStopOrder(matrix, driven.length, start !== null, end !== null);
       // Stops moved to SDR keep their crossed-off rows, at the end.
       const ids = [...order.map((i) => driven[i].id), ...stops.filter((s) => movedIds.has(s.id)).map((s) => s.id)];
-      // A calendar stop keeps its time: the rest are ordered, then it goes
-      // back in where its time falls.
+      // A stop with a locked time (a calendar stop, a locked account) keeps
+      // it: the rest are ordered, then it goes back in where its time can
+      // be kept.
       const byId = new Map(draft.map((e) => [typeof e === "string" ? e : e.id, e]));
-      const timed = draft.filter((e): e is CustomStop => typeof e !== "string" && !!e.calendarId);
+      const isTimed = (e: RouteDraftEntry) => (typeof e !== "string" && !!e.calendarId) || timeOfEntry(e) !== null;
+      const timed = draft.filter(isTimed);
       if (timed.length === 0) {
         reorder(ids);
         return;
       }
-      const rest = ids.map((id) => byId.get(id)!).filter((e) => e && (typeof e === "string" || !e.calendarId));
+      const rest = ids.map((id) => byId.get(id)!).filter((e) => e && !isTimed(e));
       const placed = placeByTime(
         rest,
-        timed.map((e) => ({ entry: e, at: minutesOfDay(stopTimes[e.id] ?? "00:00") })),
+        timed.map((e) => ({ entry: e, at: timeOfEntry(e) ?? 0 })),
         pointOfEntry,
         start,
         minutesOfDay(stopTimes[DEPART_KEY] ?? data.prefs.depart),
         prefs.dwellMinutes,
         timeOfEntry,
       );
+      // A locked stop that opens the day is where the day really starts (the
+      // leave time moves back to meet it), so the rest is ordered from there.
+      const first = placed[0];
+      const from = first && timed.length === 1 && isTimed(first) ? pointOfEntry(first) : null;
+      const after = placed.slice(1).filter((e) => !movedIds.has(typeof e === "string" ? e : e.id));
+      if (from && after.length >= 2) {
+        const afterPts = after.map(pointOfEntry);
+        if (afterPts.every(Boolean)) {
+          const m = await costMatrix([from, ...(afterPts as { lat: number; lng: number }[]), ...(end ? [end] : [])]);
+          const o = optimizedStopOrder(m, after.length, true, end !== null);
+          const crossed = placed.slice(1).filter((e) => movedIds.has(typeof e === "string" ? e : e.id));
+          patchDraft(activeDay, [first, ...o.map((i) => after[i]), ...crossed]);
+          return;
+        }
+      }
       patchDraft(activeDay, placed);
     } finally {
       setBusy(false);

@@ -112,24 +112,42 @@ export function placeByTime(
 ): RouteDraftEntry[] {
   const out = [...order];
   const placedAt = new Map<RouteDraftEntry, number>();
+  const drive = (a: Pt | null, b: Pt | null) => (a && b ? (haversineMiles(a, b) / ROUGH_MPH) * 60 : 0);
   for (const { entry, at } of [...timed].sort((a, b) => a.at - b.at)) {
+    const here = pointOf(entry);
+    // The timed stop goes in the latest slot it can still be reached by its
+    // time, counting the drive into it, never after a stop held later and
+    // never ahead of one held earlier. A slot it cannot make in time is not
+    // taken: the stops that would make it late go after it. First of the day
+    // is always on time, since the leave time moves back to meet it.
     let t = departMinutes;
     let pos: Pt | null = start;
-    let insertAt = out.length;
-    for (let i = 0; i < out.length; i++) {
+    let floor = 0;
+    let best = -1;
+    let ceiling = out.length;
+    for (let i = 0; i <= out.length; i++) {
+      // Slot i: after out[i - 1], before out[i].
+      const arrive = t + drive(pos, here);
+      if (i === 0 ? floor === 0 : Math.round(arrive) <= at) best = i;
+      if (i === out.length) break;
       const p = pointOf(out[i]);
-      if (!p) continue;
-      if (pos) t += (haversineMiles(pos, p) / ROUGH_MPH) * 60;
       const fixed = placedAt.get(out[i]) ?? timeOf(out[i]);
-      if (fixed !== null) t = Math.max(t, fixed);
-      if (fixed !== null ? fixed > at : t >= at) {
-        insertAt = i;
+      if (fixed !== null && fixed > at) {
+        ceiling = i;
         break;
       }
+      if (p) t += drive(pos, p);
+      if (fixed !== null) {
+        t = Math.max(t, fixed);
+        floor = i + 1;
+        best = -1;
+      }
+      if (!p) continue;
       const e = out[i];
       t += typeof e !== "string" && typeof e.minutes === "number" ? e.minutes : dwellMinutes;
       pos = p;
     }
+    const insertAt = Math.min(ceiling, best >= floor ? best : floor);
     out.splice(insertAt, 0, entry);
     placedAt.set(entry, at);
   }
