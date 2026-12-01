@@ -27,8 +27,8 @@ export const ATTACHABLE_FILES: AttachableFile[] = [
     "use": "opening an account or ordering: how to buy, wholesale, MAP and retail prices, opening-order promotions, the order form"
   },
   {
-    "name": "GSE Data Sheet",
-    "use": "Grapefruit Seed Extract research, when they asked about GSE or its science"
+    "name": "GSE Gut Microbiome",
+    "use": "Grapefruit Seed Extract for gut flora and immunity, when they asked about GSE or its science"
   },
   {
     "name": "Spa Partner Guide",
