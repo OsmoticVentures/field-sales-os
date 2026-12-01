@@ -169,7 +169,8 @@ the order means when it is a big one, "Big order for New Frontiers Natural Marke
 and can end on a line like "So excited to be making some better sales."
 
 **An order I drafted with their team goes to the owner as theirs to edit.** Never "please confirm" or
-a deadline. "Let me know the edits you may have to that order draft. We'll only turn it in when you
+a deadline. Draft: "Has the owner given you the go-ahead? If so, can we close the order today?" /
+Sent: "Let me know the edits you may have to that order draft. We'll only turn it in when you
 are ready." The order rests on what they already buy and what the shelf needs, and I say so: "We
 also drafted an order for NutriBiotic based on what you already buy and what is needed on the
 shelf." (2026-12-01, to an owner who was not in the store that day.)
@@ -320,7 +321,8 @@ visit you this Thursday afternoon so we can do a brief introduction? I'm aware y
 appointments, so we wouldn't take more than 10 minutes between patients." (2026-12-01.)
 
 **An owner, after a day I spent with their team.** What we did together, one act per sentence,
-"we" where it was shared: "Tasha and I met and trained on the immunity supplements. I helped put up
+"we" where it was shared. Draft: "Tasha and I worked on an order recently while you were out." /
+Sent: "Tasha and I met and trained on the immunity supplements. I helped put up
 a flyer in Spanish for your Hispanic clients. We also drafted an order ..." What a staff member
 wanted, turned into a small gesture when the note already holds it: "Tasha said she wants to try the
 skin ointment, so I'll make sure we add a few in your order, free of charge." Then, in its own
