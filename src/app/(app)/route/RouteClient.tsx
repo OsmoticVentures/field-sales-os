@@ -410,11 +410,14 @@ export function RouteClient() {
   // The route paints from what is on the phone (this visit's last read, else
   // the copy kept on the device), then the fresh read replaces it. Only the
   // day stays put if the rep already picked one.
-  const [data, setData] = useState<StatePayload | null>(() => fromCopy(peekJson<StatePayload>(STATE_PATH)));
+  // The first render matches the server's (nothing yet): the page is built
+  // ahead of time, so reading the phone's copy here would not match it while
+  // the page wakes up. The copy paints on the first effect instead.
+  const [data, setData] = useState<StatePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeDay, setActiveDay] = useState<string | null>(() => data?.activeDay ?? null);
-  const shown = useRef(data !== null);
+  const [activeDay, setActiveDay] = useState<string | null>(null);
+  const shown = useRef(false);
   // Set once a server answer is on screen; only then is the screen's own
   // state written back as the phone copy.
   const fresh = useRef(false);
