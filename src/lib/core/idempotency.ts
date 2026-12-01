@@ -71,7 +71,9 @@ async function sbGet(key: string): Promise<unknown> {
     );
     if (!res.ok) return undefined; // table absent or unreachable: fall back to memory tier
     const rows = (await res.json()) as { response: unknown }[];
-    return rows.length ? rows[0].response : undefined;
+    if (!rows.length) return undefined;
+    const stored = rows[0].response as { __empty?: boolean } | null;
+    return stored && stored.__empty === true ? null : rows[0].response;
   } catch {
     return undefined;
   }
@@ -87,7 +89,8 @@ async function sbPut(key: string, response: unknown): Promise<void> {
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       },
-      body: JSON.stringify({ id: key, response }),
+      // The column is NOT NULL: a write that returns nothing is stored as a marker.
+      body: JSON.stringify({ id: key, response: response ?? { __empty: true } }),
     });
   } catch {
     // Best effort. A failed durable write never blocks or duplicates the
