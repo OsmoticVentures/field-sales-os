@@ -22,6 +22,7 @@
  * both ported copies of files built from what he actually sent (see their
  * own file headers).
  */
+import { recipientsFor } from "./recipients";
 import "server-only";
 import { z } from "zod";
 import { ai, aiConfigured, isAiCap, isAiCredits } from "../../core/ai/client";
@@ -323,16 +324,14 @@ export async function composeAsk(input: ComposeAskInput): Promise<ComposedAsk> {
       contact = input.contacts.find((c) => firstOf(c) === greeted) ?? null;
       if (!contact) greetedOffFile = greeted.charAt(0).toUpperCase() + greeted.slice(1);
     }
-    // One address written in the note itself outranks the store's general one.
-    const noteEmails = [...new Set((input.noteText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? []).map((e) => e.toLowerCase()))];
-    const noteEmail = noteEmails.length === 1 ? noteEmails[0] : null;
+    const toEmail = recipientsFor(input.noteText, contact, input.contacts, input.account.email);
     return {
       written: true,
       subject: out.subject.trim(),
       body: out.body.trim(),
       contactId: contact?.id ?? null,
       toName: contact?.name ?? greetedOffFile,
-      toEmail: contact?.email ?? noteEmail ?? input.account.email ?? null,
+      toEmail,
     };
   }
 

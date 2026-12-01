@@ -18,6 +18,9 @@
  */
 export const COMPOSE_URL_LIMIT = 1900;
 
+/** to_email holds "a; b". Outlook Web reads semicolons; the phone app reads commas. */
+const toList = (to: string, sep: string) => to.split(/[;,]/).map((a) => a.trim()).filter(Boolean).join(sep);
+
 function owaQuery(params: Record<string, string>): string {
   // Not URLSearchParams: its toString() encodes spaces as "+" (form
   // encoding), and the Outlook deep-link endpoint shows that "+" literally
@@ -36,13 +39,13 @@ export function owaComposeLink(
   omitBody = false,
 ): { href: string; bodyOmitted: boolean } {
   const base = "https://outlook.cloud.microsoft/mail/deeplink/compose?";
-  const withBodyParams: Record<string, string> = { to: toEmail, body };
+  const withBodyParams: Record<string, string> = { to: toList(toEmail, ";"), body };
   if (subject) withBodyParams.subject = subject;
   if (bccEmail) withBodyParams.bcc = bccEmail;
   const full = base + owaQuery(withBodyParams);
   if (!omitBody && full.length <= COMPOSE_URL_LIMIT) return { href: full, bodyOmitted: false };
 
-  const withoutBodyParams: Record<string, string> = { to: toEmail };
+  const withoutBodyParams: Record<string, string> = { to: toList(toEmail, ";") };
   if (subject) withoutBodyParams.subject = subject;
   if (bccEmail) withoutBodyParams.bcc = bccEmail;
   return { href: base + owaQuery(withoutBodyParams), bodyOmitted: true };
@@ -61,7 +64,7 @@ export function outlookAppComposeLink(
   bccEmail?: string | null,
   omitBody = false,
 ): { href: string; bodyOmitted: boolean } {
-  const params: Record<string, string> = { to: toEmail };
+  const params: Record<string, string> = { to: toList(toEmail, ",") };
   if (subject) params.subject = subject;
   if (bccEmail) params.bcc = bccEmail;
   if (!omitBody) params.body = body;
