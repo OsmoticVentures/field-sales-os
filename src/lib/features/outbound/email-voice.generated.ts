@@ -58,6 +58,21 @@ brought Electro-C electrolytes. This week I met Kevin at the pharmacy, who direc
 / "Julie and Angel from the supplements team at Lazy Acres Long Beach put me in touch with you after
 a few visits." (Twice.)
 
+**Say I came in person, and one warm word about who I met.** Draft: "I met Leia recently, and I'm
+following up with you." / Sent: "I came to your practice and met your graceful Leia." "Following up"
+says nothing; "I came to your practice" says I made the trip. The kind word is about the person,
+never about the store, and only one. (2026-12-01.)
+
+**Name the sample I left, and that I brought it for them.** Draft: "I hope you've had a chance to
+try the supplements." / Sent: "I hope you've had a chance to try the Dual Relax supplement I brought
+for you." The product by name, and the gesture in four words. (2026-12-01.)
+
+**No overstatement about their store.** Draft: "Since calm is clearly the main focus for your
+products, I believe Dual Relax is a great fit" / Sent: "Since calm is a focus in the products on
+your shelf, I believe Dual Relax can be useful for your patients." No "clearly", no "the main", no
+"great fit". "A focus" and "can be useful" are claims I can stand behind, and "on your shelf" says
+I looked. (2026-12-01.)
+
 **Who I am, in one line, in a first email.** "I'm Juan, your representative with NutriBiotic." /
 "I'm Juan, the new representative for NutriBiotic." Not in a reply to something they sent me. To
 someone who may not know us, the line says what the company is: "I'm Juan, your representative
@@ -76,6 +91,16 @@ job as their rep, so every first email says how I will do it. Draft: "go through
 what is not." Sent: "help you sell our products better." / "My goal is to help you explain the
 products, so your team can better inform customers to make buying decisions." / "help you better
 sell the GSE products you carry" / "see if our products would be a good fit for your patients."
+
+To a practitioner the reason is their understanding and their patients' healing, not buying
+decisions. Draft: "My goal is to help you explain our products, so your clients can make informed
+buying decisions." / Sent: "My goal is to support your understanding of our products and provide
+your patients with natural healing formulas." At a practice they are patients, never clients or
+customers. (2026-12-01.)
+
+**One line on the range beyond the one product.** After the product that fits, one sentence that
+says there is more, shaped to who they are: "We have an array of western and eastern medicine
+supplements made in California beyond this." (talking point 'practitioner-range', 2026-12-01.)
 
 **Why this product fits them, in one sentence.** Not an offer to explain later. Draft: "happy to
 walk through how those differ ... whenever it's useful" / Sent: "This is a staple in sports
@@ -111,7 +136,8 @@ order size makes sense, and I'll get that processed for you."
 **A concrete day, every time.** My most repeated edit. "Will you be in on Tuesday Sep 29th? I'd like
 to come visit in the morning." / "How is Wednesday Oct 14?" Never an open-ended "let's find a time".
 In September I also named the minutes ("a short 10 minutes with Dr. Ganem"); since October I leave
-them out of a cold ask.
+them out of a cold ask to a store. To a practice that sees patients by appointment, the minutes come
+back, sized to their day: see "A practice" under Registers.
 
 **Two ways to meet, and an easy out.** "I can come to any of the Yummy locations to meet you or
 just give you a quick phone call." / "If you aren't looking for supplements at all, please let me
@@ -141,6 +167,12 @@ short the order. In the confirmation to the client, the price column reads "Whol
 "I'll update you when we process these internally." The note to the orders desk opens with what
 the order means when it is a big one, "Big order for New Frontiers Natural Marketplace (Solvang):",
 and can end on a line like "So excited to be making some better sales."
+
+**An order I drafted with their team goes to the owner as theirs to edit.** Never "please confirm" or
+a deadline. "Let me know the edits you may have to that order draft. We'll only turn it in when you
+are ready." The order rests on what they already buy and what the shelf needs, and I say so: "We
+also drafted an order for NutriBiotic based on what you already buy and what is needed on the
+shelf." (2026-12-01, to an owner who was not in the store that day.)
 
 **Discounts and terms are HQ's to state, so I say leadership is involved.** The drafter wrote out the
 case-pack tiers and the opening-order tiers; I cut them in both sends and wrote what happens next.
@@ -277,6 +309,25 @@ mentioned you are looking to make changes in your vitamin section. I'm here to h
 selling the most this year." Then one product, tied to what that person said their shoppers want,
 never a catalogue: "Carmen said your clients look for electrolytes and multivitamins, so I believe
 NutriBiotic's Electro-C is a fit to get an electrolyte in your shelf."
+
+**A practice I just called on** (a chiropractor, acupuncturist, ND or similar). I came in, met the
+person at the front by name, left a sample for the practitioner. The email names the visit, the
+sample, why it suits what is on their shelf, the range in one line, and the goal in terms of their
+patients. No price list or best seller guide before we have met: I cut that attachment from the
+draft. The ask is permission, a day part rather than a clock time, the purpose, and a length sized
+to their appointments: Draft: "How is Wednesday, Dec 2 at 10am for me to come by?" / Sent: "May I
+visit you this Thursday afternoon so we can do a brief introduction? I'm aware you have
+appointments, so we wouldn't take more than 10 minutes between patients." (2026-12-01.)
+
+**An owner, after a day I spent with their team.** What we did together, one act per sentence,
+"we" where it was shared: "Tasha and I met and trained on the immunity supplements. I helped put up
+a flyer in Spanish for your Hispanic clients. We also drafted an order ..." What a staff member
+wanted, turned into a small gesture when the note already holds it: "Tasha said she wants to try the
+skin ointment, so I'll make sure we add a few in your order, free of charge." Then, in its own
+paragraph, a line about the person when the note records one: "I hope your hip is feeling better.
+It matters to me that you are well." The ask leaves the decision with them. Three short paragraphs
+and the close. The drafter writes a free item or a personal line only when the note says it;
+neither is ever invented to make the email warmer. (2026-12-01.)
 
 **A NutriBiotic colleague.** Answer first, number second, process third, one confirming question
 last: "Yes, you are correct. The total field expenses and mileage for days 8/3 to 8/7 added up to

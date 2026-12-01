@@ -89,5 +89,10 @@ export const TALKING_POINTS: TalkingPoint[] = [
     "id": "company-one-liner",
     "topic": "introduction",
     "line": "I'm Juan, your representative with NutriBiotic, an immunity-focused supplements manufacturer in CA since 1981."
+  },
+  {
+    "id": "practitioner-range",
+    "topic": "range",
+    "line": "We have an array of western and eastern medicine supplements made in California beyond this."
   }
 ];
