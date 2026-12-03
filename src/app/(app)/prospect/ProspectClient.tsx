@@ -969,14 +969,14 @@ function AccountPanel({ item, areas, onDone, showSuccess, onUndo }: { item: Sche
 
         {panel && panel.contacts.length > 0 && (
           <FoldSection id="contacts" label="Contacts">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col divide-y divide-[#ECEAE1]">
             {panel.contacts.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 text-[13.5px]">
-                <span className="flex flex-wrap items-center gap-1.5 font-medium text-[#3D4A44]">
-                  {c.name}
-                  {c.title ? `, ${c.title}` : ""}
-                  {c.isDecisionMaker && <span className="rounded bg-[#ECEAE1] px-1.5 py-0.5 text-[10.5px] font-medium tracking-wide text-[#3D4A44] uppercase">Decision maker</span>}
+              <div key={c.id} className="flex flex-col gap-0.5 py-2.5 text-[13.5px] first:pt-0 last:pb-0">
+                <span className="flex items-center gap-2 font-medium text-[#3D4A44]">
+                  <span className="min-w-0">{c.name}</span>
+                  {c.isDecisionMaker && <span className="shrink-0 rounded bg-[#ECEAE1] px-1.5 py-0.5 text-[10.5px] font-medium tracking-wide text-[#3D4A44] uppercase">Decision maker</span>}
                 </span>
+                {c.title && <span className="text-[13px] text-[#5B6560]">{c.title}</span>}
                 {(c.phone || c.email) && (
                   <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                     {c.phone && (

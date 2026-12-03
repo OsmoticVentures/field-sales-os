@@ -208,8 +208,8 @@ export async function listContacts(accountId: string): Promise<Contact[]> {
 export function panelContact(c: Contact) {
   return {
     id: c.id,
-    name: [c.first_name, c.last_name].filter(Boolean).join(" ") || "Unnamed contact",
-    title: c.title,
+    name: [c.first_name, c.last_name].filter(Boolean).join(" ") || c.title || "Contact",
+    title: c.first_name || c.last_name ? c.title : null,
     phone: c.phone,
     email: c.email,
     isDecisionMaker: c.is_decision_maker,
@@ -589,8 +589,8 @@ export async function searchOwnedContacts(
     .map((h) => {
       const a = byId.get(h.account_id);
       if (!a) return null;
-      const name = [h.first_name, h.last_name].filter(Boolean).join(" ") || "Unnamed contact";
-      return { id: h.id, name, title: h.title, account_id: a.id, account_name: a.name, city: a.city, phone: h.phone ?? a.phone };
+      const name = [h.first_name, h.last_name].filter(Boolean).join(" ") || h.title || "Contact";
+      return { id: h.id, name, title: h.first_name || h.last_name ? h.title : null, account_id: a.id, account_name: a.name, city: a.city, phone: h.phone ?? a.phone };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null)
     .slice(0, limit);
