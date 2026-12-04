@@ -191,16 +191,23 @@ export type Contact = {
   is_decision_maker: boolean;
   email: string | null;
   phone: string | null;
+  role_tag?: string | null;
 };
+
+/** Who matters most, first: decision makers, then owner, buyer, manager, the
+ *  rest, and staff with no say (clerk) last. */
+const ROLE_RANK: Record<string, number> = { owner: 0, buyer: 1, manager: 2, other: 3, clerk: 5 };
+const roleRank = (c: Contact) => ROLE_RANK[c.role_tag ?? ""] ?? 4;
 
 /** Named people at an account, as the Mac-side headhunter (bridges/
  *  nutribiotic/headhunter.py) wrote them from the business's own site. This
  *  app never runs the headhunter itself, only reads what it filed. */
 export async function listContacts(accountId: string): Promise<Contact[]> {
-  return sbGet<Contact>(
+  const rows = await sbGet<Contact>(
     "nb_contacts",
     new URLSearchParams({ select: "*", account_id: `eq.${accountId}`, order: "is_decision_maker.desc,last_name.asc" }),
   );
+  return rows.sort((a, b) => Number(b.is_decision_maker) - Number(a.is_decision_maker) || roleRank(a) - roleRank(b));
 }
 
 /** A contact as the account panel shows it. One shape for both the panel's
