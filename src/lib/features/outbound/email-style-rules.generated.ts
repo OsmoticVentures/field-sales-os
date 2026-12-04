@@ -65,6 +65,13 @@ export const BANNED: StyleRule[] = [
    * file to attach, order_watch writes that on the draft in red.
    */
   { re: /\b(i('|\s+a)?m\s+putting\s+together|i('ll|\s+will)\s+(send|email|forward|get)\b[^.\n]{0,60}?\b(today|tonight|tomorrow|shortly|soon|later|this\s+(week|afternoon|evening)|by\s+(monday|tuesday|wednesday|thursday|friday|the\s+end))\b)/i, why: "a promise to send something instead of sending it" },
+  /**
+   * Juan 2026-12-04: 'i want you to not make the AI sounding comma.'
+   * Wikipedia's Signs of AI writing names the trailing participle as a main
+   * tell. The fuller check, including a comma before a closing phrase, is
+   * resources/style/ai_comma.py.
+   */
+  { re: /,\s+(?:highlighting|underscoring|underlining|emphasizing|showcasing|reflecting|symbolizing|signaling|demonstrating|reinforcing|cementing|solidifying|fostering|cultivating|encompassing|ensuring|paving)\b/i, why: "a comma and a trailing -ing phrase that adds significance (\", highlighting the...\"), the AI comma" },
 ];
 
 /**
