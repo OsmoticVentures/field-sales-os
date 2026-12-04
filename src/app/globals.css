@@ -175,3 +175,11 @@ dd {
   font-size: 11px;
   line-height: 1;
 }
+
+/* No zoom on phone: every form field is 16px minimum (iOS zooms on focus below it). */
+input,
+textarea,
+select {
+  font-size: 16px !important;
+  touch-action: manipulation;
+}
