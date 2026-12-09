@@ -4,7 +4,10 @@
  * Recorded calls on screen: the Calls card on an account and the rows of the
  * unmatched list (/calls) share one row. A row shows the date, kind, outcome,
  * overall score when there is one, and the summary; tapping it opens the
- * transcript under it, read from /api/calls/<id> on that first open only.
+ * scorer's read (per-criterion scores, did well, change, claims, each time a
+ * link into the transcript) and the transcript, read from /api/calls/<id> on
+ * that first open only. Criterion labels come from the row (the filer copies
+ * them from bridges/calls/rubric.json), never a list kept here.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch, getJson } from "../../core/api";
@@ -68,16 +71,114 @@ function turns(segments: CallSegment[]): { speaker: "rep" | "other"; start: numb
   return out;
 }
 
-function Transcript({ id }: { id: string }) {
-  const [segments, setSegments] = useState<CallSegment[] | null>(null);
+type Moment = { at?: string; quote?: string; note?: string; say_instead?: string };
+type Criterion = { score: number | null; at?: string; quote?: string; why?: string };
+type Analysis = {
+  overall?: number | null;
+  scores?: Record<string, Criterion | number | null>;
+  criteria?: { key: string; label: string }[];
+  did_well?: Moment[];
+  change?: Moment[];
+  claims?: Moment[];
+};
+
+/** "mm:ss" (or "h:mm:ss") to seconds; null when it is not a time. */
+function seconds(at: string | undefined): number | null {
+  if (!at || !/^\d{1,2}(:\d{1,2}){1,2}$/.test(at.trim())) return null;
+  return at.trim().split(":").reduce((acc, n) => acc * 60 + Number(n), 0);
+}
+
+const subhead = "mb-2 text-[13px] font-semibold text-[#14201B]";
+
+/** A time that scrolls the transcript to the line it names. */
+function At({ at, onJump }: { at?: string; onJump: (s: number) => void }) {
+  const s = seconds(at);
+  if (s === null) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onJump(s)}
+      className={`-my-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-1.5 text-[12.5px] text-[#3D4A44] underline decoration-[#C9C5B8] underline-offset-2 tabular-nums hover:text-[#14201B] ${press}`}
+      aria-label={`Go to ${clock(s)}`}
+    >
+      {clock(s)}
+    </button>
+  );
+}
+
+function Moments({ title, items, onJump, tone = "ink" }: { title: string; items: Moment[]; onJump: (s: number) => void; tone?: "ink" | "red" }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <div className={`${subhead} ${tone === "red" ? "text-[#9A3B2E]" : ""}`}>{title}</div>
+      <ul className="flex flex-col gap-2.5">
+        {items.map((m, i) => (
+          <li key={i} className="flex items-start gap-2 text-[14px] leading-relaxed">
+            <At at={m.at} onJump={onJump} />
+            <div className="min-w-0">
+              {m.quote && <p className="text-[#5B6560]">&ldquo;{m.quote}&rdquo;</p>}
+              {m.note && <p className="text-[#14201B]">{m.note}</p>}
+              {m.say_instead && <p className="text-[#2C6A46]">Say instead: &ldquo;{m.say_instead}&rdquo;</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Scores({ analysis, onJump }: { analysis: Analysis; onJump: (s: number) => void }) {
+  const scores = analysis.scores ?? {};
+  const labels = Object.fromEntries((analysis.criteria ?? []).map((c) => [c.key, c.label]));
+  const keys = [...(analysis.criteria ?? []).map((c) => c.key).filter((k) => k in scores), ...Object.keys(scores).filter((k) => !(k in labels))];
+  if (analysis.overall == null && keys.length === 0) return null;
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <div className={subhead}>Scores</div>
+        {analysis.overall != null && (
+          <span className="text-[13px] text-[#5B6560]">
+            Overall <span className="text-[17px] font-semibold text-[#14201B] tabular-nums">{analysis.overall}</span>
+          </span>
+        )}
+      </div>
+      {keys.length > 0 && (
+        <ul className="divide-y divide-[#EDEBE3] rounded-md border border-[#E2DFD5] bg-white">
+          {keys.map((k) => {
+            const raw = scores[k];
+            const c: Criterion = typeof raw === "object" && raw !== null ? raw : { score: typeof raw === "number" ? raw : null };
+            return (
+              <li key={k} className="flex items-start gap-3 px-3 py-2 text-[14px]">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-medium text-[#14201B]">{labels[k] ?? k.replace(/_/g, " ")}</span>
+                    <span className="text-[13px] text-[#5B6560] tabular-nums">{c.score == null ? "Did not come up" : `${c.score} of 5`}</span>
+                  </div>
+                  {c.quote && <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#5B6560]">&ldquo;{c.quote}&rdquo;</p>}
+                </div>
+                <At at={c.at} onJump={onJump} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The opened recording: scores, moments and claims, then the transcript. */
+/** `scored` is false for a voice note or anything not a call, which the scorer never grades. */
+function CallDetail({ id, scored }: { id: string; scored: boolean }) {
+  const [data, setData] = useState<{ segments: CallSegment[]; analysis: Analysis } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [lit, setLit] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
-    getJson<{ ok: boolean; segments?: CallSegment[] }>(`/api/calls/${encodeURIComponent(id)}`)
+    getJson<{ ok: boolean; segments?: CallSegment[]; analysis?: Analysis | null }>(`/api/calls/${encodeURIComponent(id)}`)
       .then((j) => {
         if (!alive) return;
-        if (j.ok) setSegments(j.segments ?? []);
+        if (j.ok) setData({ segments: j.segments ?? [], analysis: j.analysis ?? {} });
         else setFailed(true);
       })
       .catch(() => alive && setFailed(true));
@@ -86,8 +187,14 @@ function Transcript({ id }: { id: string }) {
     };
   }, [id]);
 
+  useEffect(() => {
+    if (lit === null) return;
+    const t = setTimeout(() => setLit(null), 1600);
+    return () => clearTimeout(t);
+  }, [lit]);
+
   if (failed) return <p className="text-[14px] text-[#5B6560]">Could not load the transcript.</p>;
-  if (!segments) {
+  if (!data) {
     return (
       <div className="flex flex-col gap-2" aria-busy="true">
         {[0, 1, 2].map((i) => (
@@ -96,22 +203,51 @@ function Transcript({ id }: { id: string }) {
       </div>
     );
   }
-  const lines = turns(segments);
-  if (lines.length === 0) return <p className="text-[14px] text-[#5B6560]">No transcript kept for this recording.</p>;
+  const lines = turns(data.segments);
+  const a = data.analysis;
+  const jump = (sec: number) => {
+    let idx = 0;
+    lines.forEach((t, i) => {
+      if (t.start <= sec + 0.5) idx = i;
+    });
+    const el = document.getElementById(`${id}-line-${idx}`);
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    setLit(idx);
+  };
+
   return (
-    <ol className="flex flex-col gap-3">
-      {lines.map((t, i) => (
-        <li key={i} className="grid grid-cols-[44px_1fr] gap-x-3 text-[14.5px] leading-relaxed">
-          <span className="pt-[3px] text-[12px] text-[#8A928C] tabular-nums">{clock(t.start)}</span>
-          <div className="min-w-0">
-            <span className={`mr-2 text-[13px] font-semibold ${t.speaker === "rep" ? "text-[#14201B]" : "text-[#2C6A46]"}`}>
-              {t.speaker === "rep" ? "Me" : "Them"}
-            </span>
-            <span className="break-words text-[#3D4A44]">{t.text}</span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-5">
+      {scored && <Scores analysis={a} onJump={jump} />}
+      <Moments title="Did well" items={a.did_well ?? []} onJump={jump} />
+      <Moments title="Change" items={a.change ?? []} onJump={jump} />
+      <Moments title="Claims" items={a.claims ?? []} onJump={jump} tone="red" />
+      <div>
+        <div className={subhead}>Transcript</div>
+        {lines.length === 0 ? (
+          <p className="text-[14px] text-[#5B6560]">No transcript kept for this recording.</p>
+        ) : (
+          <ol className="flex flex-col gap-1">
+            {lines.map((t, i) => (
+              <li
+                key={i}
+                id={`${id}-line-${i}`}
+                className={`-mx-2 grid scroll-mt-24 grid-cols-[44px_1fr] gap-x-3 rounded-md px-2 py-1 text-[14.5px] leading-relaxed transition-colors duration-500 motion-reduce:transition-none ${lit === i ? "bg-[#ECEAE1]" : ""}`}
+              >
+                <span className="pt-[3px] text-[12px] text-[#8A928C] tabular-nums">{clock(t.start)}</span>
+                <div className="min-w-0">
+                  <span className={`mr-2 text-[13px] font-semibold ${t.speaker === "rep" ? "text-[#14201B]" : "text-[#2C6A46]"}`}>
+                    {t.speaker === "rep" ? "Me" : "Them"}
+                  </span>
+                  <span className="break-words text-[#3D4A44]">{t.text}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -147,7 +283,7 @@ export function CallItem({ call, title, children }: { call: CallRow; title?: str
       {open && (
         <div className="flex flex-col gap-4 border-t border-[#EDEBE3] bg-[#FAF9F5] px-4 py-4">
           {children}
-          <Transcript id={call.id} />
+          <CallDetail id={call.id} scored={call.kind !== "voice_note" && call.outcome !== "not_a_call"} />
         </div>
       )}
     </li>

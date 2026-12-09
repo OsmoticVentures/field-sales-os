@@ -30,6 +30,8 @@ export type CallRow = {
 
 export type CallSegment = { start: number; end: number; text: string; speaker: "rep" | "other" };
 
+/** Light on purpose: no transcript and no analysis beyond the overall score
+ *  and the business name said on the call (the unmatched list's title). */
 const LIST_SELECT = "id,started_at,kind,outcome,duration_s,summary,account_id,overall:analysis->overall,business:analysis->counterpart->>business";
 
 async function sb<T>(path: string, init?: RequestInit): Promise<T> {
@@ -81,13 +83,13 @@ export async function listUnmatchedCalls(): Promise<CallRow[]> {
   return (await sb<CallRow[]>(`nb_visit_recordings?${q}`)).map(toRow);
 }
 
-/** One recording's transcript, only when it is opened. */
-export async function getCallTranscript(id: string): Promise<{ segments: CallSegment[] } | null> {
+/** One recording's transcript and the scorer's read, only when it is opened. */
+export async function getCallTranscript(id: string): Promise<{ segments: CallSegment[]; analysis: unknown } | null> {
   const me = await currentUser();
-  const q = new URLSearchParams({ select: "segments", id: `eq.${id}`, rep_id: `eq.${me.id}`, limit: "1" });
-  const [row] = await sb<{ segments: CallSegment[] | null }[]>(`nb_visit_recordings?${q}`);
+  const q = new URLSearchParams({ select: "segments,analysis", id: `eq.${id}`, rep_id: `eq.${me.id}`, limit: "1" });
+  const [row] = await sb<{ segments: CallSegment[] | null; analysis: unknown }[]>(`nb_visit_recordings?${q}`);
   if (!row) return null;
-  return { segments: row.segments ?? [] };
+  return { segments: row.segments ?? [], analysis: row.analysis ?? null };
 }
 
 /**
