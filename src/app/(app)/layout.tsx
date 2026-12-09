@@ -19,6 +19,7 @@ const NAV: NavItem[] = [
   { href: "/prospect", label: "Prospect", icon: "phone", tab: true },
   { href: "/search", label: "Search", icon: "search", tab: true },
   { href: "/clients", label: "Clients", icon: "book" },
+  { href: "/calls", label: "Calls", icon: "mic" },
   { href: "/reports", label: "Reports", icon: "chart" },
   { href: "/outbound", label: "Outbound", icon: "mail" },
   { href: "/fuel", label: "Fuel", icon: "fuel" },

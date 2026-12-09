@@ -9,7 +9,9 @@ SELECTs against pg_catalog and nothing else.
   python3 scripts/dump_schema.py --check FILE    # exit 1 if production drifted from FILE
 
 Token: SUPABASE_ACCESS_TOKEN in the environment, else the agency's
-nutribiotic/.env. Project: NB_SUPABASE_PROJECT_REF, else giodrtaddvmkgvmzomxv.
+nutribiotic/.env. Project: NB_SUPABASE_PROJECT_REF, from the environment or the same
+nutribiotic/.env (the project moved region; the old giodrtaddvmkgvmzomxv answers
+"Database is possibly not accessible").
 """
 from __future__ import annotations
 
@@ -20,7 +22,16 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REF = os.environ.get("NB_SUPABASE_PROJECT_REF", "giodrtaddvmkgvmzomxv")
+def _env_ref() -> str:
+    env = Path(__file__).resolve().parents[3] / "nutribiotic" / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if line.startswith("NB_SUPABASE_PROJECT_REF="):
+                return line.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
+REF = os.environ.get("NB_SUPABASE_PROJECT_REF") or _env_ref() or "giodrtaddvmkgvmzomxv"
 PREFIX = "nb\\_%"
 
 

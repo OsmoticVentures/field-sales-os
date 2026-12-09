@@ -29,6 +29,7 @@ import type { RouteDraftEntry } from "../../../../lib/features/route/types";
 import { WarmthPicker } from "../../../../lib/features/clients/WarmthPicker";
 import { CountSlots, countsOf, type CountField } from "../../../../lib/features/clients/CountSlots";
 import { sees, useMe } from "../../../../lib/core/me";
+import { CallsCard } from "../../../../lib/features/calls/ui";
 
 const noopSubscribe = () => () => {};
 
@@ -911,6 +912,8 @@ export function AccountView({
           {hq && <HqSection hq={hq} />}
           {orders.length > 0 && <Purchases orders={orders} lines={lines} hasHq={Boolean(hq)} />}
           {orders.length > 0 && <Orders orders={orders} lines={lines} />}
+
+          {sees(me, "calls") && <CallsCard accountId={a.id} />}
 
           <section>
             <h2 className={`mb-3 ${eyebrowCls}`}>History</h2>

@@ -164,6 +164,13 @@ export const ICONS: Record<string, ReactNode> = {
       <path d="M2.2 7.2h11.6" />
     </>
   ),
+  mic: (
+    <>
+      <rect x="5.9" y="1.9" width="4.2" height="7.4" rx="2.1" />
+      <path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.2" />
+    </>
+  ),
+  chevron: <path d="m6 3.6 4.4 4.4L6 12.4" />,
 };
 
 export function Ico({ name, size = 16 }: { name: string; size?: number }) {
