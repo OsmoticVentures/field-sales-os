@@ -409,7 +409,7 @@ function noteBody(lines: string[], activityId: number): string {
 async function alreadyFiled(activityId: number, otype: EngagementType): Promise<string | null> {
   const objectType = ENGAGEMENT_OBJECT[otype];
   const bodyProp =
-    otype === "CALL" ? "hs_call_body" : otype === "MEETING" ? "hs_meeting_body" : otype === "EMAIL" || otype === "INCOMING_EMAIL" ? "hs_email_text" : "hs_note_body";
+    otype === "CALL" ? "hs_call_body" : otype === "MEETING" ? "hs_meeting_body" : objectType === "emails" ? "hs_email_html" : "hs_note_body";
   try {
     const res = await request<{ results?: Array<{ id: string; properties?: Record<string, string | null> }> }>({
       method: "POST",
