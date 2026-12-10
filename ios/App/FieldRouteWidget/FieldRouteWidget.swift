@@ -138,9 +138,9 @@ func deepLink(_ host: String, _ items: [String: String]) -> URL {
 func goURL(_ stop: Stop, _ data: RouteData) -> URL {
     deepLink("go", ["day": data.day, "stop": stop.id, "maps": stop.maps_url, "state": data.day_state])
 }
-func callURL(_ stop: Stop) -> URL {
-    let tel = (stop.call_url ?? "").replacingOccurrences(of: "tel:", with: "")
-    return deepLink("call", stop.type == "account" ? ["account": stop.id, "tel": tel] : ["tel": tel])
+/// The visit log with this stop's account loaded, the note box ready.
+func visitURL(_ stop: Stop) -> URL {
+    deepLink("visit", ["account": stop.id, "name": stop.title])
 }
 
 // MARK: views
@@ -210,12 +210,11 @@ struct NextStop: View {
                     .background(Pal.green)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                if stop.call_url != nil {
-                    Link(destination: callURL(stop)) {
-                        ActionIcon { Image(systemName: "phone.fill").font(.system(size: 14, weight: .medium)) }
-                    }
-                }
                 if stop.type == "account" {
+                    Link(destination: visitURL(stop)) {
+                        ActionIcon { Image(systemName: "pencil").font(.system(size: 15, weight: .semibold)) }
+                    }
+                    .accessibilityLabel("Log visit")
                     Link(destination: deepLink("sdr", ["account": stop.id])) {
                         ActionIcon { Text("SDR").font(.system(size: 12, weight: .semibold)) }
                     }

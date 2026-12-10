@@ -9,6 +9,8 @@ import WidgetKit
 ///                        queued call) loaded; to=notes lands on the call notes
 ///   call?account=ID&tel=N  the SDR page loaded for that client, then the dialer
 ///                        (no tel: red alert, nothing dials)
+///   visit?account=ID&name=N  the visit log with that account loaded,
+///                        the note box focused
 ///   sdrcall?id=ID&name=N&account=A&tel=T  the SDR page on that client, then the
 ///                        dialer; the result sheet waits for the return
 ///   sdrlog?id=ID&name=N  older faces: that call's SDR notes, no sheet
@@ -93,6 +95,11 @@ enum DeepLink {
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { UIApplication.shared.open(dial) }
+        case "visit":
+            SdrResult.disarm()
+            var c = URLComponents()
+            c.queryItems = ["account", "name"].compactMap { k in q[k].map { URLQueryItem(name: k, value: $0) } }
+            load(webView, (c.queryItems ?? []).count == 2 ? "/visit?\(c.percentEncodedQuery ?? "")" : "/visit")
         case "sdrcall":
             if let id = q["account"] { load(webView, "/prospect?account=\(id)") }
             guard let call = q["id"], let tel = q["tel"], !tel.isEmpty, let dial = URL(string: "tel:\(tel)") else {
