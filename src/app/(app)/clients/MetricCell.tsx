@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { apiFetch } from "../../../lib/core/api";
+import { plainError } from "../../../lib/core/plain-error";
 import { refreshAccount } from "../../../lib/core/phone-sync";
 import { ReadinessButtons } from "../../../lib/features/clients/WarmthPicker";
 
@@ -28,13 +29,13 @@ export function MetricCell({ accountId, field, initial, label }: { accountId: st
         body: JSON.stringify({ accountId, field, value: next.trim() === "" ? null : next }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !j.ok) throw new Error(j.error ?? `Could not save (${res.status}).`);
+      if (!res.ok || !j.ok) throw new Error(j.error ?? "");
       setSaved(next);
       savedRef.current = next;
       router.refresh();
       void refreshAccount(accountId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(plainError(e));
     }
   }
 
@@ -57,7 +58,7 @@ export function MetricCell({ accountId, field, initial, label }: { accountId: st
           value === "" ? "border-dashed border-[#D8D4C6]" : "border-[#E2DFD5]"
         }`}
       />
-      {error && <span className="mt-0.5 max-w-[180px] text-[11px] leading-tight text-[#8A928C]">Not saved: {error}</span>}
+      {error && <span className="mt-0.5 max-w-[180px] text-[11px] leading-tight text-[#8A928C]">{error}</span>}
     </span>
   );
 }
@@ -89,12 +90,12 @@ export function TierCell({ accountId, tier }: { accountId: string; tier: string 
         body: JSON.stringify({ account_id: accountId, field: "potential_juan", value: t }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || j.ok === false) throw new Error(j.error ?? `Could not save (${res.status}).`);
+      if (!res.ok || j.ok === false) throw new Error(j.error ?? "");
       router.refresh();
       void refreshAccount(accountId);
     } catch (e) {
       setValue(prev);
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(plainError(e));
     } finally {
       setBusy(false);
     }
@@ -118,7 +119,7 @@ export function TierCell({ accountId, tier }: { accountId: string; tier: string 
           </button>
         ))}
       </span>
-      {error && <span className="mt-0.5 max-w-[190px] text-[11px] leading-tight text-[#8A928C]">Not saved: {error}</span>}
+      {error && <span className="mt-0.5 max-w-[190px] text-[11px] leading-tight text-[#8A928C]">{error}</span>}
     </span>
   );
 }

@@ -6,6 +6,7 @@
  * reads this row, per the brief; this endpoint only ever records the fix.
  */
 import { setLastLocation } from "../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../lib/core/devices";
 import { hasWidgetToken } from "../../../lib/features/route/widget-auth";
 import { captureError } from "@/lib/core/errors";
@@ -33,6 +34,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true });
   } catch (e) {
     captureError(e, "/api/location");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save the location." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save the location.") }, { status: 500 });
   }
 }

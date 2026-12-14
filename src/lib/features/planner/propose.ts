@@ -101,7 +101,7 @@ export type ProposeResult =
   | { status: "blocked"; reason: string };
 
 export async function proposeWeek(daysCount: number = DEFAULT_HORIZON_DAYS): Promise<ProposeResult> {
-  if (!isConfigured()) return { status: "blocked", reason: "No data source configured." };
+  if (!isConfigured()) return { status: "blocked", reason: "Couldn't load a plan right now." };
 
   const count = Math.min(MAX_HORIZON_DAYS, Math.max(MIN_HORIZON_DAYS, Math.round(daysCount) || DEFAULT_HORIZON_DAYS));
 

@@ -18,6 +18,7 @@ import "server-only";
 import { z } from "zod";
 import { ai, aiConfigured, aiViaCli, isAiCap, isAiCredits } from "../../core/ai/client";
 import { withIdempotency } from "../../core/idempotency";
+import { plainError } from "../../core/plain-error";
 import { Held, laDay, once } from "../../core/once-server";
 import { loadAskInputs } from "./actions";
 import { asksCollide, composeAsk } from "./compose";
@@ -208,6 +209,7 @@ export async function draftFromVisit(note: VisitNote): Promise<VisitOutbound> {
   } catch (err) {
     if (err instanceof Refused) return err.outcome;
     if (err instanceof Held) return { status: "already_queued" };
-    return { status: "not_written", reason: `Email not drafted: ${err instanceof Error ? err.message : String(err)}.` };
+    const why = plainError(err, "");
+    return { status: "not_written", reason: why ? `Email not drafted. ${why}` : "Email not drafted." };
   }
 }

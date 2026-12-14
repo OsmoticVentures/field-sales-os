@@ -12,6 +12,7 @@
  * appends; the response is bounded by the book.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { readBookPayloads } from "../../../../lib/features/clients/account-payload";
 import { captureError } from "@/lib/core/errors";
 
@@ -26,6 +27,6 @@ export async function GET() {
     return Response.json({ ok: true, builtAt: new Date().toISOString(), accounts }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     captureError(err, "/api/account/snapshot");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not read the book." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not read the book.") }, { status: 500 });
   }
 }

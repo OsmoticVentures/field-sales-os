@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Geolocation } from "@capacitor/geolocation";
 import { apiFetch } from "@/lib/core/api";
+import { plainError } from "@/lib/core/plain-error";
 import { Card, Ico } from "../../../lib/core/ui";
 import { GALLON_STEP, type Favorite } from "../../../lib/features/fuel/constants";
 import type { Scored } from "../../../lib/features/fuel/score";
@@ -173,7 +174,7 @@ export function FuelClient() {
         });
         setNear((await res.json()) as NearestResult);
       } catch {
-        setNear({ ok: false, error: "Couldn't reach the server. Try again." });
+        setNear({ ok: false, error: "No connection. Try again." });
       }
       setResult(null);
       requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -207,7 +208,7 @@ export function FuelClient() {
         setResult(j);
         setNear(null);
       } catch {
-        setResult({ ok: false, error: "Couldn't reach the server. Try again." });
+        setResult({ ok: false, error: "No connection. Try again." });
       }
       requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
@@ -329,7 +330,7 @@ export function FuelClient() {
               </ol>
             </>
           ) : (
-            <p className="text-[14px] text-[#8A6D2F]">{near.error}</p>
+            <p className="text-[14px] text-[#8A6D2F]">{plainError(near.error, "Couldn't load stations. Try again.")}</p>
           )}
         </section>
       )}
@@ -349,7 +350,7 @@ export function FuelClient() {
               </ol>
             </>
           ) : (
-            <p className="text-[14px] text-[#8A6D2F]">{result.error}</p>
+            <p className="text-[14px] text-[#8A6D2F]">{plainError(result.error, "Couldn't load stations. Try again.")}</p>
           )}
         </section>
       )}

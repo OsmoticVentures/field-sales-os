@@ -10,6 +10,7 @@
  * handful of narrow reads for at most five accounts.
  */
 import { getAccountCallCards, getCallContexts, getSdrTally, isConfigured, listSdrSchedule } from "../../../../lib/features/prospect/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { buyingLine, callReason } from "../../../../lib/features/prospect/call-context";
 import { workingDayIso } from "../../../../lib/features/route/field-week";
 import { hasAccess } from "../../../../lib/core/devices";
@@ -96,6 +97,6 @@ export async function GET(request: Request) {
     });
   } catch (e) {
     captureError(e, "/api/widget/sdr");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't load the calls." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't load the calls.") }, { status: 500 });
   }
 }

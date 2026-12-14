@@ -63,7 +63,7 @@ async function resolveDest(input: DestInput, origin: LatLng): Promise<Dest | { e
   } catch {
     return { error: "Couldn't look up that place. Try again." };
   }
-  if (!found) return { error: `Couldn't find "${q}". Try an address or a city.` };
+  if (!found) return { error: "Couldn't find that place. Try an address or a city." };
   return found;
 }
 

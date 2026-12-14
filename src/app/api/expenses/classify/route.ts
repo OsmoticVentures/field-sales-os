@@ -11,6 +11,7 @@
  * creates a row, a repeat call just costs another model call.
  */
 import { z } from "zod";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { captureError } from "@/lib/core/errors";
 import { ai, aiConfigured, AiError, AI_CAP_STATUS, isAiCap } from "../../../../lib/core/ai/client";
@@ -106,6 +107,6 @@ export async function POST(req: Request) {
       return Response.json({ ok: false, error: "Could not read that photo." }, { status: 422 });
     }
     captureError(err, "/api/expenses/classify");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Classify failed." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not read that photo.") }, { status: 500 });
   }
 }

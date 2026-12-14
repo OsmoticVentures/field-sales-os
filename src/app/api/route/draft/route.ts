@@ -4,6 +4,7 @@
  * safe, but the same key still guards against a doubled network retry.
  */
 import { getRouteStateByDay, setRouteDraft } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import type { RouteDraftEntry } from "../../../../lib/features/route/types";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
@@ -38,6 +39,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, draft: result, replayed });
   } catch (e) {
     captureError(e, "/api/route/draft");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save the stop." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save the stop.") }, { status: 500 });
   }
 }

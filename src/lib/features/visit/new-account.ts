@@ -114,7 +114,7 @@ export async function createAccountForNote(input: {
       const mine = await findBookAccountByCompany(dupes.map((d) => d.id));
       if (mine) return { accountId: mine.id, accountName: mine.name, channel: null, existing: true };
       const names = dupes.slice(0, 3).map((d) => [d.name, d.city].filter(Boolean).join(", ")).join("; ");
-      throw new AlreadyInHubspot(`${name} may already be in HubSpot (${names}). Nothing created. Search for it instead.`);
+      throw new AlreadyInHubspot(`${name} may already exist (${names}). Nothing created. Search for it instead.`);
     }
     companyId = await createCompany({
       name,

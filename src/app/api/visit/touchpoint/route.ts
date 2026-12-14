@@ -8,6 +8,7 @@
  * PORTING.md (no Server Actions in this repo).
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { hasWidgetToken } from "../../../../lib/features/route/widget-auth";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { recordTouchpoint, type ParsedTouchpoint } from "../../../../lib/features/visit/touchpoint";
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
       });
       return Response.json({ ok: true, result, replayed: false });
     } catch (err) {
-      return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not save that note." }, { status: 503 });
+      return Response.json({ ok: false, error: plainError(err, "Could not save that note.") }, { status: 503 });
     }
   }
 
@@ -115,7 +116,7 @@ export async function POST(req: Request) {
     if (err instanceof NotSure) return Response.json({ ok: true, result: err.result, replayed: false });
     if (isAiCap(err)) return Response.json({ ok: false, error: err.message }, { status: AI_CAP_STATUS });
     const status = err instanceof NotFiled ? 422 : 500;
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "That note did not file." }, { status });
+    return Response.json({ ok: false, error: plainError(err, "That note did not file.") }, { status });
   }
 }
 

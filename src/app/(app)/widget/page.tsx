@@ -53,7 +53,7 @@ export default async function WidgetPage() {
         </div>
       ) : (
         <Card>
-          <div className="text-[14px]">The widget token is not set on this deployment.</div>
+          <div className="text-[14px]">Widget setup is not available yet.</div>
         </Card>
       )}
     </>

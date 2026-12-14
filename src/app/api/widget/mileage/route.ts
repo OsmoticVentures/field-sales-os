@@ -12,6 +12,7 @@
  * enough stakes write for the widget's own bearer token.
  */
 import { z } from "zod";
+import { plainError } from "@/lib/core/plain-error";
 import { getLastRouteOdo, setLastRouteOdo, setRouteMileageDay } from "../../../../lib/features/route/dal";
 import type { RouteMileageSide } from "../../../../lib/features/route/dal";
 import { fileTripFromLinks, uploadMileagePhoto } from "../../../../lib/shared/expenses";
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
       return await recordSide(day, kind, { odo, driveFileId: "", photoLink: "", capturedAt: new Date().toISOString(), manual: true });
     } catch (e) {
       captureError(e, "/api/widget/mileage");
-      return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't file that." }, { status: 500 });
+      return Response.json({ ok: false, error: plainError(e, "Couldn't file that.") }, { status: 500 });
     }
   }
 
@@ -156,6 +157,6 @@ export async function POST(req: Request) {
     );
   } catch (e) {
     captureError(e, "/api/widget/mileage");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Upload failed." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Didn't upload. Try again.") }, { status: 500 });
   }
 }

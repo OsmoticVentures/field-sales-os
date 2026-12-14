@@ -5,6 +5,7 @@
  * or duplicates a day's stops.
  */
 import { applyDay } from "../../../../lib/features/planner/use-day";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { captureError } from "@/lib/core/errors";
@@ -47,6 +48,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, draft: result.draft, replayed });
   } catch (e) {
     captureError(e, "/api/planner/use-day");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't use that day." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't use that day.") }, { status: 500 });
   }
 }

@@ -5,6 +5,7 @@
  * Local only, same as the source app's setPotentialJuan/setReadiness.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import {
   DOOR_COUNT_FIELDS,
@@ -53,6 +54,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (err) {
     captureError(err, "/api/visit/account-read");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not save that.") }, { status: 500 });
   }
 }

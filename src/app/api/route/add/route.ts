@@ -5,6 +5,7 @@
  * Route screen puts them in drive order.
  */
 import { getRouteStateByDay, setRouteDraft } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { planningHorizonDates } from "../../../../lib/features/route/field-week";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
@@ -49,6 +50,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, ...result, replayed });
   } catch (e) {
     captureError(e, "/api/route/add");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't add them to the route." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't add them to the route.") }, { status: 500 });
   }
 }

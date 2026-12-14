@@ -11,6 +11,7 @@
  * duplicating either, per PORTING.md.
  */
 import { getPriorityBook, listAreas } from "../../../../lib/features/prospect/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { getMapDisplayPrefs } from "../../../../lib/features/route/dal";
 import type { AccountPriority } from "../../../../lib/features/route/types";
 import { hasAccess } from "../../../../lib/core/devices";
@@ -40,6 +41,6 @@ export async function GET() {
     return Response.json({ ok: true, areas, priorityById, lastTouchById, displayPrefs }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     captureError(e, "/api/route/map");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't load the map." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't load the map.") }, { status: 500 });
   }
 }

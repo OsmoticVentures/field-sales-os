@@ -10,6 +10,7 @@
  * writes can be the "not written" form.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { draftAccountPitch } from "../../../../lib/features/outbound/actions";
 import { captureError } from "@/lib/core/errors";
@@ -41,6 +42,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (e) {
     captureError(e, "/api/outbound/draft");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Could not draft that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Could not draft that.") }, { status: 500 });
   }
 }

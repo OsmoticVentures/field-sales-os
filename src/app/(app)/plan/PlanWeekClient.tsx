@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch, getJson, peekJson } from "@/lib/core/api";
 import { Card, Ico, SuccessNote, displayFace, eyebrowCls, ghostBtn, primaryBtn } from "@/lib/core/ui";
 import { dayLabel } from "@/lib/features/route/field-week";
@@ -61,7 +62,7 @@ export function PlanWeekClient() {
       .then((j) => {
         if (cancelled) return;
         if (!j.ok) {
-          setError(j.error);
+          setError(plainError(j.error, "Couldn't load a plan right now."));
         } else if (j.status === "blocked") {
           setBlockedReason(j.reason);
         } else {
@@ -148,7 +149,7 @@ function DayCard({ day, onUsed }: { day: PlannedDay; onUsed: () => void }) {
       const j = await res.json();
       if (!j.ok) {
         setPhase("error");
-        setErrorMsg(j.error ?? "Couldn't use that day.");
+        setErrorMsg(plainError(j.error, "Couldn't use that day."));
         return;
       }
       if (j.conflict) {

@@ -15,6 +15,7 @@
 
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { Geolocation } from "@capacitor/geolocation";
 import { enablePinchZoom } from "@/lib/shared/map-pinch";
 import { apiFetch, getJson, peekJson } from "@/lib/core/api";
@@ -287,7 +288,7 @@ function AddToSdr({ accountId, days }: { accountId: string; days: string[] }) {
       setQueued({ priority, day });
       setOpen(false);
     } else {
-      setFailReason(res.error ?? "Could not queue it.");
+      setFailReason(plainError(res.error, "Not scheduled. Try again."));
     }
   }
 
@@ -312,7 +313,7 @@ function AddToSdr({ accountId, days }: { accountId: string; days: string[] }) {
           <Ico name="phone" size={13} />
           Add to SDR
         </button>
-        {failReason && <div className="mt-1 text-[11.5px] text-[#8A2E2E]">Not scheduled: {failReason}</div>}
+        {failReason && <div className="mt-1 text-[11.5px] text-[#8A2E2E]">{failReason}</div>}
       </div>
     );
   }
@@ -337,7 +338,7 @@ function AddToSdr({ accountId, days }: { accountId: string; days: string[] }) {
   return (
     <div className="mt-1.5">
       <DayButtons days={days} onPick={queue} disabled={busy} />
-      {failReason && <div className="mt-1 text-[11.5px] text-[#8A2E2E]">Not scheduled: {failReason}</div>}
+      {failReason && <div className="mt-1 text-[11.5px] text-[#8A2E2E]">{failReason}</div>}
     </div>
   );
 }

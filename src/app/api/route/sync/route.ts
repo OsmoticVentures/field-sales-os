@@ -6,6 +6,7 @@
  * which /api/route/state carries. Read-only.
  */
 import { getRouteEndpointsByDay, getRouteStateByDay, getRouteVersion, isConfigured } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { captureError } from "@/lib/core/errors";
 
@@ -42,6 +43,6 @@ export async function GET(req: Request) {
     );
   } catch (e) {
     captureError(e, "/api/route/sync");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't read the route." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't read the route.") }, { status: 500 });
   }
 }

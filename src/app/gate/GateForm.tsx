@@ -4,6 +4,7 @@ import { adoptRep } from "../../lib/core/rep";
 import { apiFetch, BASE_PATH } from "@/lib/core/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { primaryBtn } from "../../lib/core/ui";
 
 /**
@@ -81,11 +82,11 @@ export function GateForm() {
       }
       setErr(
         j.attempts_left != null && !j.locked
-          ? `${j.message} ${j.attempts_left} attempt${j.attempts_left === 1 ? "" : "s"} left.`
-          : j.message || "Could not unlock.",
+          ? `${plainError(j.message, "Incorrect PIN.")} ${j.attempts_left} attempt${j.attempts_left === 1 ? "" : "s"} left.`
+          : plainError(j.message, "Could not unlock. Try again."),
       );
     } catch {
-      setErr("Network error.");
+      setErr("No connection. Try again.");
     } finally {
       setBusy(false);
       setPin("");

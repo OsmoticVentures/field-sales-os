@@ -19,6 +19,7 @@ import Link from "next/link";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch, getJson, keepJson, peekJson, peekStoredJson, warmJson } from "@/lib/core/api";
 import { useUndoWindow } from "@/lib/core/undo";
 import { loadGoogleMaps } from "@/lib/shared/google-maps-loader";
@@ -172,7 +173,7 @@ async function sendJson<T>(path: string, body: unknown): Promise<T> {
     routeSync.saved();
     return j;
   } catch (e) {
-    const msg = e instanceof TypeError ? "No signal. That change didn't save." : e instanceof Error ? e.message : "Couldn't save that change.";
+    const msg = e instanceof TypeError ? "No signal. That change didn't save." : plainError(e, "Couldn't save that change.");
     routeSync.failed(msg);
     throw e;
   }

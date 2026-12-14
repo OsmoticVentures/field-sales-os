@@ -6,6 +6,7 @@
  * client outside the book). Small: one prefs row and at most five SDR rows.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { readAccountLive } from "../../../../lib/features/clients/account-payload";
 import { captureError } from "@/lib/core/errors";
 
@@ -20,6 +21,6 @@ export async function GET(req: Request) {
     return Response.json({ ok: true, ...live }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     captureError(err, "/api/account/live");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not read the route." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not read the route.") }, { status: 500 });
   }
 }

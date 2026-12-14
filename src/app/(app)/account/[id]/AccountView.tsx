@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useOnPhone } from "@/lib/features/outbound/use-on-phone";
 import { apiFetch } from "../../../../lib/core/api";
+import { plainError } from "../../../../lib/core/plain-error";
 import { patchAccount, refreshAccount } from "../../../../lib/core/phone-sync";
 import { Card, Ico, SuccessNote, eyebrowCls } from "../../../../lib/core/ui";
 import type { HqBrief } from "../../../../lib/features/clients/account-payload";
@@ -156,7 +157,7 @@ function StoreCounts({ account }: { account: ClientAccount }) {
       setTimeout(() => setNote(false), 1000);
       void patchAccount(account.id, (p) => ({ ...p, account: { ...p.account, [field]: Number(v) } }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save that.");
+      setError(plainError(e));
     }
   }
 
@@ -169,7 +170,7 @@ function StoreCounts({ account }: { account: ClientAccount }) {
           <SuccessNote title="Saved" />
         </div>
       )}
-      {error && <p className="mt-2 text-[12px] text-[#8A2E2E]">Not saved: {error}</p>}
+      {error && <p className="mt-2 text-[12px] text-[#8A2E2E]">{error}</p>}
     </Card>
   );
 }
@@ -488,7 +489,7 @@ export function useDraftOutreach(accountId: string) {
       if (!res.ok || j.ok === false || !j.result) throw new Error(j.error ?? "Could not draft that.");
       setResult(j.result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not draft that.");
+      setError(plainError(e, "Could not draft that. Try again."));
     } finally {
       setBusy(false);
     }

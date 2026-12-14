@@ -1,4 +1,5 @@
 import { saveRouteSchedulePrefs } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { DWELL_RANGE, LUNCH_RANGE, minutesInRange, type RouteSchedulePrefs } from "../../../../lib/features/route/types";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
@@ -34,6 +35,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, prefs: result, replayed });
   } catch (e) {
     captureError(e, "/api/route/prefs");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save that.") }, { status: 500 });
   }
 }

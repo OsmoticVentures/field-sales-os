@@ -6,6 +6,7 @@
  * time stays with the old day and does not follow the stop.
  */
 import { getRouteStateByDay, setRouteDraft } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { planningHorizonDates } from "../../../../lib/features/route/field-week";
 import type { RouteDraftEntry } from "../../../../lib/features/route/types";
 import { hasAccess } from "../../../../lib/core/devices";
@@ -60,6 +61,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, ...result, replayed });
   } catch (e) {
     captureError(e, "/api/route/move");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't move the stop." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't move the stop.") }, { status: 500 });
   }
 }

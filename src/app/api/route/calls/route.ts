@@ -1,4 +1,5 @@
 import { getRouteStateByDay, setRouteCalls } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import type { CallEntry } from "../../../../lib/features/route/types";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
@@ -33,6 +34,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, calls: result, replayed });
   } catch (e) {
     captureError(e, "/api/route/calls");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save the call." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save the call.") }, { status: 500 });
   }
 }

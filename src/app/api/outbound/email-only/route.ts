@@ -5,6 +5,7 @@
  * other write route.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { draftEmailOnly } from "../../../../lib/features/outbound/email-only";
 import { captureError } from "@/lib/core/errors";
@@ -36,6 +37,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (e) {
     captureError(e, "/api/outbound/email-only");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Could not draft that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Could not draft that.") }, { status: 500 });
   }
 }

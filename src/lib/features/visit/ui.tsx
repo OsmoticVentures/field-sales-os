@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import Link from "next/link";
 import { Geolocation } from "@capacitor/geolocation";
 import {
@@ -461,7 +462,6 @@ export function TouchpointCapture({
 // ---------------------------------------------------------------------------
 
 type InboxNote = { key: string; label: string; status: string; error: string | null; sentAt: string; picks: AccountPick[] };
-type InboxHubspot = { activityId: number; label: string; error: string | null };
 
 function sinceWord(iso: string): string {
   const h = Math.floor((Date.now() - Date.parse(iso)) / 3600_000);
@@ -472,7 +472,6 @@ function sinceWord(iso: string): string {
 function InboxAlerts() {
   const { done } = useOutbox();
   const [notes, setNotes] = useState<InboxNote[]>([]);
-  const [hubspot, setHubspot] = useState<InboxHubspot[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
   const sends = done.length;
@@ -481,10 +480,9 @@ function InboxAlerts() {
     let live = true;
     apiFetch("/api/visit/inbox")
       .then((res) => res.json())
-      .then((data: { ok?: boolean; result?: { notes: InboxNote[]; hubspot: InboxHubspot[] } }) => {
+      .then((data: { ok?: boolean; result?: { notes: InboxNote[] } }) => {
         if (!live || !data?.ok || !data.result) return;
         setNotes(data.result.notes);
-        setHubspot(data.result.hubspot);
       })
       .catch(() => {});
     return () => {
@@ -502,14 +500,14 @@ function InboxAlerts() {
     const data = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string; result?: { accountId?: string | null } } | null;
     setBusy(null);
     if (!data?.ok) {
-      setErr((e) => ({ ...e, [key]: data?.error ?? "No connection. Try again." }));
+      setErr((e) => ({ ...e, [key]: plainError(data?.error, "No connection. Try again.") }));
       return;
     }
     if (data.result?.accountId) void refreshAccount(data.result.accountId);
     setNotes((n) => n.filter((x) => x.key !== key));
   }
 
-  if (notes.length === 0 && hubspot.length === 0) return null;
+  if (notes.length === 0) return null;
   const lineCls = "flex min-h-11 items-center justify-between gap-3 text-[13px]";
 
   return (
@@ -524,7 +522,7 @@ function InboxAlerts() {
             </span>
           </div>
           <ErrorLine
-            message={err[n.key] ?? n.error ?? "Not read yet. The laptop reads it once it is online."}
+            message={err[n.key] ?? (n.error ? plainError(n.error, "Not filed. Try again.") : "Not filed yet.")}
             picks={n.picks}
             busy={busy === n.key}
             onPick={(a) => void act(n.key, { action: "place", account_id: a.id })}
@@ -541,15 +539,6 @@ function InboxAlerts() {
               Discard
             </button>
           </div>
-        </div>
-      ))}
-      {hubspot.map((h) => (
-        <div key={h.activityId} className="py-1">
-          <div className={lineCls}>
-            <span className="min-w-0 truncate text-[#3D4A44]">{h.label}</span>
-            <span className="shrink-0 font-medium text-[#8A2E2E]">Filed, not in HubSpot</span>
-          </div>
-          {h.error && <ErrorLine message={h.error} picks={[]} busy={false} onPick={() => {}} onRetry={null} />}
         </div>
       ))}
     </div>
@@ -574,13 +563,11 @@ function standing(it: OutboxItem, running: boolean): { word: string; alert: bool
   if (it.parked === "rejected") return { word: "Not filed", alert: true };
   if (!it.filed) {
     if (running || it.attempts === 0) return { word: "Saving", alert: false };
-    if (it.lastError === WAITING_FOR_LAPTOP) return { word: "Waiting for laptop", alert: false };
-    return { word: it.offline ? "No connection, retrying" : "Retrying", alert: false };
+    return { word: it.offline ? "No connection" : "Saving", alert: false };
   }
   if (it.hubspot === "pending") {
-    if (it.hubspotRefused) return { word: "Filed, HubSpot refused it", alert: true };
-    if (it.offline && !running) return { word: "Filed, no connection, retrying", alert: false };
-    return { word: "Filed, waiting for HubSpot", alert: false };
+    if (it.hubspotRefused) return { word: "Not filed", alert: true };
+    return { word: "Filed", alert: false };
   }
   if (!it.photoDone) return { word: it.accepted ? "Sent, photo sending" : "Filed, photo pending", alert: false };
   return { word: "Filed", alert: false };
@@ -628,7 +615,7 @@ function NotDrafted({ done, reason }: { done: OutboxDone; reason: string }) {
       setPlaced(`Call on SDR, ${dayName(date)}`);
       setTimeout(() => dismissDone(done.id), 1000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Not scheduled. Try again.");
+      setError(plainError(e, "Not scheduled. Try again."));
     } finally {
       setBusy(null);
     }
@@ -712,7 +699,7 @@ function OutboxList({ onTakeBack }: { onTakeBack: (it: OutboxItem) => void }) {
             <span className="min-w-0 truncate text-[#3D4A44]">{d.label}</span>
             <span className="flex shrink-0 items-center gap-1.5 font-medium text-[#2C6A46]">
               <Ico name="check" size={13} />
-              {d.sent ? "Sent" : d.hubspot === "done" ? "Filed to HubSpot" : d.hubspot === "off" ? "Filed, CRM filing off" : "Filed"}
+              {d.sent ? "Sent" : "Filed"}
             </span>
           </div>
           {d.outbound?.status === "drafted" && (
@@ -744,7 +731,7 @@ function OutboxList({ onTakeBack }: { onTakeBack: (it: OutboxItem) => void }) {
             </div>
             {it.parked && it.lastError && (
               <ErrorLine
-                message={it.lastError}
+                message={plainError(it.lastError, "Didn't file. Edit or discard it.")}
                 picks={it.needsAccount ? pickList(it.needsAccount) : []}
                 busy={running === it.id}
                 onPick={(a) => void fileTo(it.id, a)}
@@ -753,7 +740,7 @@ function OutboxList({ onTakeBack }: { onTakeBack: (it: OutboxItem) => void }) {
             )}
             {/* Still failing after a few rounds: the reason, never a bare "Retrying". */}
             {!it.parked && it.attempts >= 3 && it.lastError && it.lastError !== WAITING_FOR_LAPTOP && (
-              <ErrorLine message={it.lastError} picks={[]} busy={running === it.id} onPick={() => {}} onRetry={null} />
+              <ErrorLine message={plainError(it.lastError, "Didn't file. Edit or discard it.")} picks={[]} busy={running === it.id} onPick={() => {}} onRetry={null} />
             )}
             {waitsForType(it) && (
               <div className="flex flex-wrap gap-1.5 pb-2">

@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch } from "../../../lib/core/api";
 import { Card, Ico, SuccessNote, ghostBtn } from "../../../lib/core/ui";
 import { useUndoWindow } from "../../../lib/core/undo";
@@ -89,21 +90,14 @@ function DraftCard({ row, onGone }: { row: Row; onGone: () => void }) {
 
       if (decision === "dismissed") {
         setNote({ title: "Dismissed" });
-      } else if (j.result?.fromSent) {
-        setNote({ title: `Marked sent${j.result.accountName ? `: ${j.result.accountName}` : ""}` });
-      } else if (j.result?.filed) {
-        setNote({
-          title: `Marked sent${j.result.accountName ? `: ${j.result.accountName}` : ""}`,
-          detail: j.result.hubspotFiled ? null : j.result.hubspotError ?? "Not filed to HubSpot yet.",
-        });
       } else {
-        setNote({ title: "Marked sent", detail: "No account linked to this draft, so there was nowhere to file the note." });
+        setNote({ title: `Marked sent${j.result?.accountName ? `: ${j.result.accountName}` : ""}` });
       }
       setTimeout(onGone, 900);
     } catch (e) {
       setDecided(null);
       setNote(null);
-      setError(e instanceof Error ? e.message : "That did not go through. Try again.");
+      setError(plainError(e, "That did not go through. Try again."));
     }
   }
 

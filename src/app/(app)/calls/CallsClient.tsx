@@ -9,6 +9,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch, getJson } from "../../../lib/core/api";
+import { plainError } from "../../../lib/core/plain-error";
 import { Card, SuccessNote, inputCls, labelCls } from "../../../lib/core/ui";
 import type { CallRow } from "../../../lib/features/calls/dal";
 import { CallItem } from "../../../lib/features/calls/ui";
@@ -60,7 +61,7 @@ function AssignBox({ call, onFiled }: { call: CallRow; onFiled: (id: string) => 
       setFiled(a.name);
       setTimeout(() => onFiled(call.id), 1000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not file that recording.");
+      setError(plainError(e, "Could not file that recording. Try again."));
     } finally {
       setSaving(null);
     }

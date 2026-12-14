@@ -23,6 +23,7 @@
  * through /api/prospect/schedule, the route Prospect already posts to.
  */
 import { useMemo, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch } from "@/lib/core/api";
 import { Ico, SuccessNote, inputCls } from "@/lib/core/ui";
 import { dayLabel } from "@/lib/features/route/field-week";
@@ -141,7 +142,7 @@ export function AddStop({
       });
       const j: { ok: boolean; error?: string } = await res.json();
       if (!j.ok) {
-        setError(j.error ?? "Not scheduled. Try again.");
+        setError(plainError(j.error, "Not scheduled. Try again."));
         return;
       }
       setSdrQueued(sdrAccount.name);
@@ -170,7 +171,7 @@ export function AddStop({
       const j: { ok: boolean; results?: PlaceHit[]; error?: string } = await res.json();
       if (!j.ok) {
         setPlaces(null);
-        setError(j.error ?? "Could not look that up.");
+        setError(plainError(j.error, "Could not look that up."));
         return;
       }
       setPlaces({ q, hits: (j.results ?? []).filter((h) => h.lat != null && h.lng != null) });
@@ -205,7 +206,7 @@ export function AddStop({
       });
       const j: { ok: boolean; result?: { accountId: string; channel: string | null }; error?: string } = await res.json();
       if (!j.ok || !j.result) {
-        setError(j.error ?? "Could not add it.");
+        setError(plainError(j.error, "Could not add it."));
         setAdding(null);
         return;
       }
@@ -238,7 +239,7 @@ export function AddStop({
     }
     setBusy(false);
     if (!json.ok || !json.place) {
-      setError(json.error ?? "No match. Try the city name too.");
+      setError(plainError(json.error, "No match. Try the city name too."));
       return;
     }
     onAddCustomStop({ kind: "stop", label: json.place.label, address: json.place.address, lat: json.place.lat, lng: json.place.lng });

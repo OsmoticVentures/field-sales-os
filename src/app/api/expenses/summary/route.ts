@@ -6,6 +6,7 @@
  * A read, not a write, no idempotency key needed.
  */
 import { periodSummary } from "../../../../lib/shared/expenses";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { captureError } from "@/lib/core/errors";
 
@@ -22,6 +23,6 @@ export async function GET() {
     return Response.json({ ok: true, today, ...summary });
   } catch (err) {
     captureError(err, "/api/expenses/summary");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not reach Drive." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not load expenses. Try again.") }, { status: 500 });
   }
 }

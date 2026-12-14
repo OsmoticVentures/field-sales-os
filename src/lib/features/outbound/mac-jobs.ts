@@ -14,6 +14,7 @@
  */
 import "server-only";
 import { macAwake, sb } from "../../core/ai/mac";
+import { plainError } from "../../core/plain-error";
 import { currentUser } from "../../core/user";
 
 export type MacJob =
@@ -71,7 +72,10 @@ export async function runOnMax<R>(job: MacJob): Promise<R | Queued> {
     const [row] = (await res.json()) as { status: string; parsed: unknown; error: string | null }[];
     if (!row) return { status: "queued" };
     if (row.status === "done" && row.parsed) return row.parsed as R;
-    if (row.status === "failed") return { status: "not_written", reason: `Not written: ${row.error ?? "the laptop could not write it"}.` } as R;
+    if (row.status === "failed") {
+      const why = plainError(row.error, "");
+      return { status: "not_written", reason: why ? `Not written. ${why}` : "Not written." } as R;
+    }
     if (row.status === "pending" && Date.now() - start > CLAIM_MS) return { status: "queued" };
   }
   // Still writing: it lands on Outbound when it is done.

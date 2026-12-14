@@ -24,6 +24,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { sees, useMe } from "../../../lib/core/me";
 import { apiFetch, getJson, peekJson } from "@/lib/core/api";
 import { Ico, SuccessNote, ghostBtn } from "@/lib/core/ui";
@@ -144,7 +145,7 @@ export function ReturnSuggestions({
         priority: "mid",
       });
       if (res.ok) settle(s, "Added to SDR, today");
-      else setErrorById((m) => ({ ...m, [s.accountId]: res.error ?? "Not scheduled. Try again." }));
+      else setErrorById((m) => ({ ...m, [s.accountId]: plainError(res.error, "Not scheduled. Try again.") }));
     } catch {
       setErrorById((m) => ({ ...m, [s.accountId]: "Not scheduled. Try again." }));
     } finally {
@@ -161,7 +162,7 @@ export function ReturnSuggestions({
       const res = await postJson("/api/outbound/draft-from-reason", { account_id: s.accountId, reason });
       const result = res.result;
       if (!res.ok || !result) {
-        setErrorById((m) => ({ ...m, [s.accountId]: res.error ?? "Not drafted. Try again." }));
+        setErrorById((m) => ({ ...m, [s.accountId]: plainError(res.error, "Not drafted. Try again.") }));
         return;
       }
       if (result.status === "not_written") {

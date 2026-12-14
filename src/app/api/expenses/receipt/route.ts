@@ -6,6 +6,7 @@
  * idempotency guard added per PORTING.md.
  */
 import { fileReceipt } from "../../../../lib/shared/expenses";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { captureError } from "@/lib/core/errors";
@@ -59,6 +60,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (err) {
     captureError(err, "/api/expenses/receipt");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Filing failed." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Didn't file. Try again.") }, { status: 500 });
   }
 }

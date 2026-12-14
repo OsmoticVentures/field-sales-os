@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BASE_PATH } from "./api";
 import { useOutbox } from "./outbox";
+import { plainError } from "./plain-error";
 import { Ico } from "./ui";
 import { discardWrite, retryWrite, takeBackWrite, useWrites, type WqItem } from "./writeq";
 
@@ -19,7 +20,7 @@ function standing(it: WqItem, running: boolean): { word: string; alert: boolean 
   if (it.failed) return { word: "Not sent", alert: true };
   if (running) return { word: "Sending", alert: false };
   if (it.offline || it.attempts === 0) return { word: "Unsent", alert: false };
-  return { word: "Retrying", alert: it.attempts >= 3 };
+  return { word: it.attempts >= 3 ? "Not sent" : "Unsent", alert: it.attempts >= 3 };
 }
 
 export function UnsentList({ screen, onEdit }: { screen: string; onEdit?: (it: WqItem) => void }) {
@@ -49,7 +50,7 @@ export function UnsentList({ screen, onEdit }: { screen: string; onEdit?: (it: W
             </div>
             {reason && (
               <div role="alert" className="pb-1 text-[13px] leading-relaxed font-medium text-[#8A2E2E]">
-                {reason}
+                {plainError(reason)}
               </div>
             )}
             {(it.failed || it.attempts >= 3) && (

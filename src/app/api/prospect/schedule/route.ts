@@ -8,6 +8,7 @@
  * own refetch after an add/status/reschedule write.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { getAccountCallCards, getPriorityBook, insertSdrScheduleItem, isConfigured, listAreas, listPendingSdrFor, listSdrSchedule, todayStartLA } from "../../../../lib/features/prospect/dal";
 import { sortAreasByProspects } from "../../../../lib/features/prospect/priority";
@@ -83,6 +84,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (err) {
     captureError(err, "/api/prospect/schedule");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not add that call." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not add that call.") }, { status: 500 });
   }
 }

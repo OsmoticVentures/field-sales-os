@@ -3,6 +3,7 @@
  * it. The letter itself is recomputed by score.py, not here.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { METRIC_FIELDS, setMetric, type MetricField } from "../../../../lib/features/clients/dal";
 import { captureError } from "@/lib/core/errors";
 
@@ -29,6 +30,6 @@ export async function POST(req: Request) {
   } catch (err) {
     captureError(err, "/api/clients/metric");
     console.error("clients/metric", body.accountId, field, err);
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not save." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not save.") }, { status: 500 });
   }
 }

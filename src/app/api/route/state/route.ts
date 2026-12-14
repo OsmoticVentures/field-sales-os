@@ -17,6 +17,7 @@ import {
   setRouteDone,
 } from "../../../../lib/features/route/dal";
 import { planningHorizonDates, defaultActiveDay, laTodayIso } from "../../../../lib/features/route/field-week";
+import { plainError } from "@/lib/core/plain-error";
 import { listPendingDrafts, type Draft } from "../../../../lib/features/outbound/dal";
 import { hasAccess } from "../../../../lib/core/devices";
 import { captureError } from "@/lib/core/errors";
@@ -118,6 +119,6 @@ export async function GET() {
     );
   } catch (e) {
     captureError(e, "/api/route/state");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't load the route." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't load the route.") }, { status: 500 });
   }
 }

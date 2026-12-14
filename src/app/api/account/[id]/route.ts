@@ -5,6 +5,7 @@
  * see lib/features/clients/account-payload.ts.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { readAccountPayload } from "../../../../lib/features/clients/account-payload";
 import { captureError } from "@/lib/core/errors";
 
@@ -20,6 +21,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return Response.json({ ok: true, payload }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     captureError(err, "/api/account/[id]");
-    return Response.json({ ok: false, error: err instanceof Error ? err.message : "Could not read that client." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(err, "Could not read that client.") }, { status: 500 });
   }
 }

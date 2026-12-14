@@ -4,6 +4,7 @@
  * from the read side of the NutriBiotic OS's outbound/page.tsx.
  */
 import { hasAccess } from "../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { getAccountNames } from "../../../lib/features/visit/dal";
 import { isConfigured, listPendingDrafts } from "../../../lib/features/outbound/dal";
 import { captureError } from "@/lib/core/errors";
@@ -22,6 +23,6 @@ export async function GET() {
     return Response.json({ ok: true, rows });
   } catch (e) {
     captureError(e, "/api/outbound");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't load Outbound." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't load Outbound.") }, { status: 500 });
   }
 }

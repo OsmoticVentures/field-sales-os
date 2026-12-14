@@ -22,6 +22,7 @@ import { apiFetch, getJson, peekJson } from "@/lib/core/api";
 import { UnsentList } from "@/lib/core/unsent";
 import { submitWrite } from "@/lib/core/writeq";
 import { useEffect, useRef, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { Card, Ico, SuccessNote, displayFace, eyebrowCls, ghostBtn, inputCls, primaryBtn } from "../../../lib/core/ui";
 
 type Summary = { period: string; label: string; sheetLink: string } | null;
@@ -163,7 +164,7 @@ function PhotosCard() {
       const res = await apiFetch("/api/expenses/classify", { method: "POST", body: form });
       const j = await res.json();
       if (!j.ok) {
-        update(card.id, { status: "error", message: j.error });
+        update(card.id, { status: "error", message: plainError(j.error, "Could not classify. Pick a type by hand.") });
         return;
       }
       const s = j.suggestion;
@@ -231,7 +232,7 @@ function PhotosCard() {
         files: [{ field: "photo", file: card.file }],
       });
       if (r.status === "failed") {
-        update(card.id, { status: "ready", message: r.error });
+        update(card.id, { status: "ready", message: plainError(r.error) });
         return false;
       }
       // Landed, or kept on the phone to send with signal (shown below).
@@ -266,8 +267,8 @@ function PhotosCard() {
         ],
       });
       if (r.status === "failed") {
-        update(start.id, { status: "ready", message: r.error });
-        update(end.id, { status: "ready", message: r.error });
+        update(start.id, { status: "ready", message: plainError(r.error) });
+        update(end.id, { status: "ready", message: plainError(r.error) });
         return false;
       }
       update(start.id, { status: "filed" });

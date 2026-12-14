@@ -4,6 +4,7 @@
  * once he acts on it (added to a day, or queued on SDR).
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { isConfigured, listPendingReturnDirectives, listReturnContext, resolveDirective } from "../../../../lib/features/route/dal";
 import { buildReturnSuggestions } from "../../../../lib/features/route/return-suggestions";
@@ -22,7 +23,7 @@ export async function GET() {
     return Response.json({ ok: true, suggestions: buildReturnSuggestions(bookIds, directives, context) });
   } catch (e) {
     captureError(e, "/api/route/returns");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't load suggestions." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't load suggestions.") }, { status: 500 });
   }
 }
 
@@ -49,6 +50,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, replayed });
   } catch (e) {
     captureError(e, "/api/route/returns");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save that.") }, { status: 500 });
   }
 }

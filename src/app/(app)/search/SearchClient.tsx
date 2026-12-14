@@ -27,6 +27,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch, getJson, peekJson } from "@/lib/core/api";
 import { Ico, SuccessNote } from "../../../lib/core/ui";
 import { dayLabel, planningHorizonDates, workingDayIso } from "../../../lib/features/route/field-week";
@@ -353,7 +354,7 @@ export function SearchClient() {
         });
         const json = (await res.json()) as StageReply & { job?: string };
         if (!res.ok || !json.ok || !json.job) {
-          setFailure(json.error || "The run was not queued.");
+          setFailure(plainError(json.error, "The run was not queued."));
           return null;
         }
         job = json.job;
@@ -387,11 +388,11 @@ export function SearchClient() {
         if (json && json.status && json.status !== "pending" && json.status !== "running") {
           setProgress(null);
           if (!json.ok && (json.errors ?? []).length > 0) {
-            setFailure(json.errors!.join("\n"));
+            setFailure([...new Set(json.errors!.map((m) => plainError(m, "The run failed.")))].join("\n"));
             return null;
           }
           if (!json.ok) {
-            setFailure(json.error || "The run failed.");
+            setFailure(plainError(json.error, "The run failed."));
             return null;
           }
           return json;
@@ -484,7 +485,7 @@ export function SearchClient() {
         suggestions?: { category: string; why: string }[];
       };
       if (!res.ok || !json.ok) {
-        setSuggestError(json.error || "Could not suggest categories.");
+        setSuggestError(plainError(json.error, "Could not suggest categories."));
       } else {
         setSuggestions(json.suggestions ?? []);
       }
@@ -619,7 +620,7 @@ export function SearchClient() {
 
   async function hideRow(r: Candidate) {
     if (!r.places_id) {
-      setActionError("That business has no Google id, so it can't be excluded for good.");
+      setActionError("That business can't be excluded for good.");
       return;
     }
     const id = r.places_id;
@@ -1164,16 +1165,11 @@ export function SearchClient() {
 
       {meta?.fit && !meta.fit.ok && (
         <div className="px-1 text-[12.5px] text-[#A0762C]" role="status">
-          Fit scores did not load. {meta.fit.error ?? ""}
-        </div>
-      )}
-      {meta?.fit?.ok && meta.fit.error && (
-        <div className="px-1 text-[12.5px] text-[#A0762C]" role="status">
-          {meta.fit.error}
+          Fit scores did not load.
         </div>
       )}
 
-      {landMeta?.written && <SuccessNote title={landedTitle(landMeta)} detail="Not in HubSpot yet." />}
+      {landMeta?.written && <SuccessNote title={landedTitle(landMeta)} />}
 
       {(landMeta?.stages?.land?.skipped ?? []).length > 0 && (
         <div className={`${panel} p-3 text-[12.5px] text-[#A0762C]`}>
@@ -1573,7 +1569,7 @@ function PlaceFallback({ q }: { q: string }) {
         });
         const json = (await res.json()) as { ok: boolean; results?: PlaceHit[]; error?: string };
         if (json.ok) setHits(json.results ?? []);
-        else setErr(json.error || "Could not look that up.");
+        else setErr(plainError(json.error, "Could not look that up."));
       } catch {
         setErr("Could not look that up.");
       }
@@ -1595,7 +1591,7 @@ function PlaceFallback({ q }: { q: string }) {
       if (!json.ok || !json.result) throw new Error(json.error || "Could not add it.");
       router.push(`/prospect?account=${json.result.accountId}`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not add it.");
+      setErr(plainError(e, "Could not add it."));
       setAdding(null);
     }
   }
@@ -1725,16 +1721,7 @@ function ProgressLine({ progress }: { progress: Progress }) {
   const elapsed = Math.max(0, Math.round(progress.elapsedMs / 1000));
   const waiting = progress.status === "pending" && progress.elapsedMs > WAITING_AFTER_MS;
   const retry = (progress.attempts ?? 0) >= (progress.status === "running" ? 2 : 1);
-  const label =
-    progress.status === "running"
-      ? retry
-        ? `${RUNNING_LINE[progress.stage]}, second try`
-        : RUNNING_LINE[progress.stage]
-      : retry
-        ? "Retrying"
-        : waiting
-          ? "Starting"
-          : "Queued";
+  const label = progress.status === "running" ? RUNNING_LINE[progress.stage] : retry || waiting ? "Starting" : "Queued";
 
   return (
     <div className={`${panel} flex items-center justify-between gap-3 px-3.5 py-2.5`}>
@@ -1830,8 +1817,7 @@ function RunBar({
         <div className="border-t border-[#EFEDE5] px-3.5 py-2 text-[12.5px] text-[#5B6560]">
           {e.attempted != null && (
             <>
-              Read {e.attempted} site{e.attempted === 1 ? "" : "s"}
-              {e.failed != null && e.failed > 0 ? `, ${e.failed} would not load` : ""}.
+              Read {e.attempted} site{e.attempted === 1 ? "" : "s"}.
             </>
           )}
         </div>
@@ -2095,8 +2081,6 @@ function ResultsTable({
                           >
                             <span className={isOpen ? "" : "line-clamp-2"}>{r.about}</span>
                           </button>
-                        ) : r.enriched && r.site_failures.length > 0 ? (
-                          <span className="text-[#A0762C]">site would not load</span>
                         ) : null}
                       </td>
                     )}

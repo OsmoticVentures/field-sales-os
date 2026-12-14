@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiFetch } from "../../core/api";
+import { plainError } from "../../core/plain-error";
 import { READINESS_COLOR } from "../route/account-filters";
 
 const LEVELS = [
@@ -77,11 +78,11 @@ export function ReadinessButtons({
         body: JSON.stringify({ account_id: accountId, readiness: next }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || j.ok === false) throw new Error(j.error ?? `Could not save (${res.status}).`);
+      if (!res.ok || j.ok === false) throw new Error(j.error ?? "");
       onSaved?.(next);
     } catch (e) {
       setValue(prev);
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(plainError(e));
     } finally {
       setBusy(false);
     }
@@ -109,7 +110,7 @@ export function ReadinessButtons({
           );
         })}
       </span>
-      {error && <span className="mt-0.5 max-w-[190px] text-[11px] leading-tight text-[#8A928C]">Not saved: {error}</span>}
+      {error && <span className="mt-0.5 max-w-[190px] text-[11px] leading-tight text-[#8A928C]">{error}</span>}
     </span>
   );
 }
@@ -144,11 +145,11 @@ export function WarmthPicker({
         body: JSON.stringify({ account_id: accountId, readiness: next }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || j.ok === false) throw new Error(j.error ?? `Could not save (${res.status}).`);
+      if (!res.ok || j.ok === false) throw new Error(j.error ?? "");
       onSaved?.(next);
     } catch (e) {
       setValue(prev);
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(plainError(e));
     } finally {
       setBusy(false);
     }
@@ -179,7 +180,7 @@ export function WarmthPicker({
           ))}
         </div>
       </div>
-      {error && <span className="text-[12px] text-[#8A928C]">Not saved: {error}</span>}
+      {error && <span className="text-[12px] text-[#8A928C]">{error}</span>}
     </div>
   );
 }

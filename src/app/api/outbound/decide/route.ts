@@ -15,6 +15,7 @@
  * "sent" mark; the activity just stays unfiled.
  */
 import { hasAccess } from "../../../../lib/core/devices";
+import { plainError } from "@/lib/core/plain-error";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { setDraftStatus } from "../../../../lib/features/outbound/dal";
 import { insertActivity, getAccountNames } from "../../../../lib/features/visit/dal";
@@ -77,6 +78,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, result, replayed });
   } catch (e) {
     captureError(e, "/api/outbound/decide");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save that.") }, { status: 500 });
   }
 }

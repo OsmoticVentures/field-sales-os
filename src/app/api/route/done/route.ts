@@ -1,4 +1,5 @@
 import { getRouteStateByDay, setRouteDone } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import { hasAccess } from "../../../../lib/core/devices";
 import { idempotencyKey, withIdempotency } from "../../../../lib/core/idempotency";
 import { captureError } from "@/lib/core/errors";
@@ -32,6 +33,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, done: result, replayed });
   } catch (e) {
     captureError(e, "/api/route/done");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save that.") }, { status: 500 });
   }
 }

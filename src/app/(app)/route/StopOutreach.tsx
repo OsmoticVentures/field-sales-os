@@ -12,6 +12,7 @@
  */
 import Link from "next/link";
 import { useState } from "react";
+import { plainError } from "@/lib/core/plain-error";
 import { apiFetch } from "@/lib/core/api";
 import { Ico } from "@/lib/core/ui";
 import type { EmailOnlyResult } from "@/lib/features/outbound/email-only";
@@ -90,7 +91,7 @@ export function SdrStopButton({
       setQueued({ id: moving ?? j.result?.id ?? null, priority, day });
       setStep("closed");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Not added. Try again.");
+      setError(plainError(e, "Not added. Try again."));
     } finally {
       setBusy(false);
     }
@@ -223,7 +224,7 @@ export function EmailOnlyButton({ accountId, title, className }: { accountId: st
       if (!res.ok || j.ok === false || !j.result) throw new Error(j.error ?? "Not drafted. Try again.");
       setResult(j.result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Not drafted. Try again.");
+      setError(plainError(e, "Not drafted. Try again."));
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,7 @@
  * not own.
  */
 import { getRouteStateByDay, setRouteDone, setRouteMileageDay } from "../../../../lib/features/route/dal";
+import { plainError } from "@/lib/core/plain-error";
 import {
   claimPendingSdrRow,
   getSdrScheduleItem,
@@ -158,6 +159,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
   } catch (e) {
     captureError(e, "/api/widget/act");
-    return Response.json({ ok: false, error: e instanceof Error ? e.message : "Couldn't save that." }, { status: 500 });
+    return Response.json({ ok: false, error: plainError(e, "Couldn't save that.") }, { status: 500 });
   }
 }
