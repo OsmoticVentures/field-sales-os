@@ -31,7 +31,7 @@ import {
   type OutboxItem,
 } from "../../core/outbox";
 import { apiFetch } from "../../core/api";
-import { workingDayIso } from "../route/field-week";
+import { laTodayIso } from "../route/field-week";
 import { WAITING_FOR_LAPTOP, waitsForType, type AccountPick, type DoorCounts, type NeedsAccount } from "../../core/outbox-core";
 import { getAccountPayload, refreshAccount } from "../../core/phone-sync";
 import { BLANK_COUNTS, COUNT_SLOTS, CountSlots, countsOf, type CountValues } from "../clients/CountSlots";
@@ -579,9 +579,9 @@ const SDR_IN = [
   { label: "In a week", days: 7 },
 ] as const;
 
-/** n days after the working day, moved off a weekend onto Monday. */
+/** n days after today, moved off a weekend onto Monday. */
 function callDay(days: number): string {
-  const [y, m, d] = workingDayIso().split("-").map(Number);
+  const [y, m, d] = laTodayIso().split("-").map(Number);
   const at = new Date(Date.UTC(y, m - 1, d + days, 12));
   const dow = at.getUTCDay();
   if (dow === 6) at.setUTCDate(at.getUTCDate() + 2);

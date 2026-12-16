@@ -20,7 +20,7 @@ import {
   setLastLocation,
 } from "../../../lib/features/route/dal";
 import { routeDriveLegs } from "../../../lib/features/route/drive";
-import { defaultActiveDay, planningHorizonDates } from "../../../lib/features/route/field-week";
+import { defaultActiveDay, laTodayIso, planningHorizonDates } from "../../../lib/features/route/field-week";
 import { likelyDriveMinutes } from "../../../lib/features/route/traffic";
 import { DEPART_KEY, LUNCH_OFF, lunchDue, movedToSdr, type CustomStopKind, type RouteAccount, type Tier } from "../../../lib/features/route/types";
 import { hasAccess } from "../../../lib/core/devices";
@@ -132,16 +132,21 @@ export async function GET(request: Request) {
   const requested = new URL(request.url).searchParams.get("day");
   const day = requested && days.includes(requested) ? requested : defaultActiveDay(state.draft, days);
 
-  /* Today is over once its end odometer is taken or bypassed. Rather than an
-     empty face all evening, the widget rolls to the next day that has a
-     route (or simply the next day): day_state "ahead", no odometer prompts,
-     a heading naming the day. At midnight that day becomes today and asks
+  /* A day still to come (the working day after the evening rollover) is
+     "ahead": no odometer prompts, so no reading is filed under a date that
+     has not arrived, and a heading naming the day.
+
+     Today is also over once its end odometer is taken or bypassed. Rather
+     than an empty face, the widget rolls to the next day that has a route
+     (or simply the next day). At midnight that day becomes today and asks
      for its start odometer as usual. An explicit ?day= is never rolled. */
-  let payload = await snapshot(day, false);
+  const today = laTodayIso();
+  const comingUp = async (d: string) => ({ ...(await snapshot(d, true)), day_state: "ahead" as DayState, heading: headingFor(today, d) });
+  let payload = !requested && day > today ? await comingUp(day) : await snapshot(day, false);
   if (!requested && payload.day_state === "ended") {
     const later = days.filter((d) => d > day);
     const next = later.find((d) => (state.draft[d]?.length ?? 0) > 0) ?? later[0];
-    if (next) payload = { ...(await snapshot(next, true)), day_state: "ahead", heading: headingFor(day, next) };
+    if (next) payload = await comingUp(next);
   }
   return Response.json(payload, { headers: { "cache-control": "no-store" } });
 

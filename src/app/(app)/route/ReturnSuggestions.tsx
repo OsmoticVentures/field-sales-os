@@ -28,7 +28,7 @@ import { plainError } from "@/lib/core/plain-error";
 import { sees, useMe } from "../../../lib/core/me";
 import { apiFetch, getJson, peekJson } from "@/lib/core/api";
 import { Ico, SuccessNote, ghostBtn } from "@/lib/core/ui";
-import { workingDayIso } from "@/lib/features/route/field-week";
+import { dayLabel, laTodayIso, workingDayIso } from "@/lib/features/route/field-week";
 import type { ReturnStep, ReturnSuggestion } from "@/lib/features/route/return-suggestions";
 import type { RouteAccount } from "@/lib/features/route/types";
 
@@ -137,14 +137,15 @@ export function ReturnSuggestions({
   async function addToSdr(s: ReturnSuggestion) {
     setErrorById((m) => ({ ...m, [s.accountId]: "" }));
     setBusyId(s.accountId);
+    const day = workingDayIso();
     try {
       const res = await postJson("/api/prospect/schedule", {
         account_id: s.accountId,
         kind: "call",
-        scheduled_date: workingDayIso(),
+        scheduled_date: day,
         priority: "mid",
       });
-      if (res.ok) settle(s, "Added to SDR, today");
+      if (res.ok) settle(s, `Added to SDR, ${day === laTodayIso() ? "today" : dayLabel(day).weekday}`);
       else setErrorById((m) => ({ ...m, [s.accountId]: plainError(res.error, "Not scheduled. Try again.") }));
     } catch {
       setErrorById((m) => ({ ...m, [s.accountId]: "Not scheduled. Try again." }));

@@ -21,7 +21,7 @@ import {
 } from "../../../../lib/features/prospect/dal";
 import { insertActivity } from "../../../../lib/features/visit/dal";
 import { autoFileEngagement } from "../../../../lib/features/visit/touchpoint";
-import { workingDayIso, planningHorizonDates, nextWeekday } from "../../../../lib/features/route/field-week";
+import { laTodayIso, workingDayIso, planningHorizonDates, nextWeekday } from "../../../../lib/features/route/field-week";
 import { hasAccess } from "../../../../lib/core/devices";
 import { hasWidgetToken } from "../../../../lib/features/route/widget-auth";
 import { captureError } from "@/lib/core/errors";
@@ -67,7 +67,8 @@ async function callResult(id: string, result: string): Promise<Response> {
 
   let movedTo: string | null = null;
   if (spec.moveTo) {
-    const today = workingDayIso();
+    // "Tomorrow" said after a call means the real tomorrow, whatever hour it is.
+    const today = laTodayIso();
     movedTo = spec.moveTo === "tomorrow" ? (planningHorizonDates(3).find((d) => d > today) ?? today) : nextWeekday(1);
     if (movedTo <= today) movedTo = planningHorizonDates(9).find((d) => d > today && new Date(`${d}T12:00:00Z`).getUTCDay() === 1) ?? movedTo;
     const claimed = await claimPendingSdrRow(id, row.scheduled_date, { scheduled_date: movedTo, rescheduled_at: new Date().toISOString() });

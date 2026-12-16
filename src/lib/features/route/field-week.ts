@@ -10,7 +10,7 @@ const WEEKDAY: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5
 export const PLANNING_HORIZON_DAYS = 24;
 
 /** From this Los Angeles hour on, "today" is over and the app works on tomorrow. */
-export const WORKING_DAY_ROLLOVER_HOUR = 21;
+export const WORKING_DAY_ROLLOVER_HOUR = 18;
 
 function laToday(now: Date = new Date()): { iso: string; weekdayIso: number } {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -30,9 +30,11 @@ export function laTodayIso(): string {
 }
 
 /**
- * The one working-day rule. At or after 21:00 Pacific the working day is
- * tomorrow, before that it is today. Every "today's route" and every
- * default date (add to route, SDR, to-do) reads this, never laTodayIso().
+ * The one working-day rule. From WORKING_DAY_ROLLOVER_HOUR Pacific the
+ * working day is tomorrow, before that it is today. Every "today's route" and
+ * every default planning date (add to route, SDR, to-do) reads this. Work
+ * done today (a visit, a call result, an odometer reading) and any date
+ * worded as "today" or "tomorrow" read laTodayIso().
  */
 export function workingDayIso(now: Date = new Date()): string {
   const hour = Number(
