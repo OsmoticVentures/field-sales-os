@@ -26,8 +26,9 @@ export async function POST(req: Request) {
   if (points.length < 2) return Response.json({ ok: true, legs: null, coords: null, matrix: null });
 
   if (body.mode === "matrix") {
-    const matrix = await routeDriveMatrix(points);
-    return Response.json({ ok: true, matrix });
+    const legs = await routeDriveMatrix(points);
+    // `matrix` (distances alone) is what a screen opened before this reads.
+    return Response.json({ ok: true, legs, matrix: legs?.map((row) => row.map((l) => l.miles)) ?? null });
   }
   const shape = await routeDriveShape(points);
   return Response.json({ ok: true, legs: shape?.legs ?? null, coords: shape?.coords ?? null });

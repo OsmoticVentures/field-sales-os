@@ -26,11 +26,13 @@ import { loadGoogleMaps } from "@/lib/shared/google-maps-loader";
 import { Ico, SuccessNote, ghostBtn, inputCls } from "@/lib/core/ui";
 import { AccountsMap } from "./AccountsMap";
 import { dayLabel, defaultActiveDay, laTodayIso, planningHorizonDates } from "@/lib/features/route/field-week";
-import { pushToOpenWindow, hoursOnDay, hoursStatusNow } from "@/lib/features/route/hours";
-import { cheapestGap, haversineMatrix, haversineMiles, optimizedStopOrder, type Matrix } from "@/lib/features/route/route-optimize";
-import { BAND_STYLE, driveBand, likelyDriveMinutes } from "@/lib/features/route/traffic";
-import { CUSTOM_STOP_LABEL, DEPART_KEY, DWELL_RANGE, FINISH_BY_MINUTES, LUNCH_OFF, LUNCH_RANGE, SDR_KEPT, calendarBaseKey, calendarChoiceKey, lunchDue, minutesInRange, movedToSdr, sdrMovedKey, uniqueEntries } from "@/lib/features/route/types";
-import { calendarDay, placeByTime, reconcileCalendar, type CalendarHold } from "@/lib/features/route/calendar";
+import { hoursOnDay, hoursStatusNow } from "@/lib/features/route/hours";
+import { cheapestGap, haversineMiles } from "@/lib/features/route/route-optimize";
+import { keepLocks, lockOf, optimizeDay, placeStop, type DayPlan, type Pt } from "@/lib/features/route/lock-plan";
+import { buildSchedule, minutesOfDay } from "@/lib/features/route/schedule";
+import { BAND_STYLE, driveBand } from "@/lib/features/route/traffic";
+import { CUSTOM_STOP_LABEL, DEPART_KEY, DWELL_RANGE, FINISH_BY_MINUTES, LUNCH_OFF, LUNCH_RANGE, SDR_KEPT, calendarBaseKey, calendarChoiceKey, minutesInRange, movedToSdr, sdrMovedKey, uniqueEntries } from "@/lib/features/route/types";
+import { calendarDay, placeByTime, reconcileCalendar } from "@/lib/features/route/calendar";
 import type {
   CalendarEvent,
   CallEntry,
@@ -179,10 +181,6 @@ async function sendJson<T>(path: string, body: unknown): Promise<T> {
   }
 }
 
-function minutesOfDay(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return (Number.isFinite(h) ? h : 9) * 60 + (Number.isFinite(m) ? m : 30);
-}
 /** 12-hour wall clock for display, e.g. "2:05 PM". Scheduling itself works
  *  in minutes-of-day throughout; this only formats for a human. */
 function clock(mins: number): string {
@@ -225,8 +223,6 @@ function prettyPhone(value: string): string {
 function prettyUrl(value: string): string {
   return value.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
-/** A is the most potential; no tier reads as the least. */
-const tierRank = (t: RouteAccount["tier"]) => (t ? "ABCDEFG".indexOf(t) : 7);
 function absoluteUrl(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
@@ -264,129 +260,30 @@ function quickLeg(a: { lat: number; lng: number }, b: { lat: number; lng: number
   return { miles, freeFlowMinutes, minutes: freeFlowMinutes * 1.35 };
 }
 
-type ScheduleRow = { arrive: number; leave: number; stay: number };
-type Schedule = {
-  rows: ScheduleRow[];
-  finish: number;
-  toFirst: DriveLeg | null;
-  end: DriveLeg | null;
-  priced: DriveLeg[];
-  /** When the day leaves: the saved time, or, when the first stop has a
-   *  locked time, its drive before that lock. */
-  depart: number;
-  missedAnchors: Set<string>;
-  closedToday: Set<string>;
-  /** Where the day's Lunch stop goes, after the stop at this index, while
-   *  the day has none yet (RouteDay then places it there). */
-  lunch: { after: number } | null;
-};
+/** The road between every pair of points, on the same network the day's legs
+ *  come from, so an order is planned with the drive times it will show. */
+async function roadTable(points: Pt[]): Promise<(a: Pt, b: Pt) => DriveLeg> {
+  const distinct = [...new Map(points.map((p) => [`${p.lat},${p.lng}`, { lat: p.lat, lng: p.lng }])).values()];
+  const known = new Map<string, DriveLeg>();
+  if (distinct.length > 1) {
+    try {
+      const res = await apiFetch("/api/route/drive", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ points: distinct, mode: "matrix" }),
+      });
+      const j = (await res.json()) as { ok: boolean; legs?: DriveLeg[][] | null };
+      if (j.ok && j.legs) j.legs.forEach((row, i) => row.forEach((leg, k) => known.set(pairKey(distinct[i], distinct[k]), leg)));
+    } catch {
+      // No signal: the pairs already priced, else the straight-line guess.
+    }
+  }
+  return (a, b) =>
+    a.lat === b.lat && a.lng === b.lng ? { miles: 0, freeFlowMinutes: 0, minutes: 0 } : (known.get(pairKey(a, b)) ?? quickLeg(a, b));
+}
 
-/** Priced forward, one pass: a leg's cost depends on when it departs, and
- *  that depends on every leg before it. Anchors (a stated time) and business
- *  hours (a hard constraint) both only ever push the clock FORWARD, never
- *  rewind it, and a stop that cannot be reached open is named rather than
- *  scheduled anyway. */
 type AreasPayload = { ok: boolean; areas?: { id: string; label: string }[]; lastTouchById?: Record<string, string> };
 const areaLabelMap = (j: AreasPayload | null | undefined) => new Map((j?.areas ?? []).map((a) => [a.id, a.label]));
-
-function buildSchedule(
-  stops: RouteStopView[],
-  legs: DriveLeg[],
-  hasStart: boolean,
-  hasEnd: boolean,
-  prefs: RouteSchedulePrefs,
-  dayISO: string,
-  anchors: Record<string, string>,
-  lunchOff: boolean,
-  /** The whole day, done stops too: a Lunch already eaten still counts. */
-  dayStops: RouteStopView[] = stops,
-  /** Calendar time with no place: no stop is put inside it. */
-  holds: CalendarHold[] = [],
-  /** Today: the day cannot leave before now. */
-  notBefore = 0,
-): Schedule {
-  const price = (leg: DriveLeg | undefined, atMinutes: number): DriveLeg | null => {
-    if (!leg) return null;
-    const at = new Date(`${dayISO}T00:00:00`);
-    at.setMinutes(at.getMinutes() + atMinutes);
-    return { ...leg, minutes: likelyDriveMinutes(leg.freeFlowMinutes, at) };
-  };
-
-  const priced: DriveLeg[] = new Array(legs.length);
-  let depart = minutesOfDay(prefs.depart);
-  // A locked first stop sets the leave time: out the door its drive before
-  // the lock (priced for that hour), so the first stop of the day is on time.
-  const firstLock = stops[0] ? anchors[stops[0].id] : undefined;
-  if (hasStart && legs[0] && firstLock && /^\d{1,2}:\d{2}$/.test(firstLock)) {
-    const at = minutesOfDay(firstLock);
-    const guess = price(legs[0], at - legs[0].minutes)?.minutes ?? 0;
-    const lead = price(legs[0], at - guess)?.minutes ?? guess;
-    let leave = Math.floor(at - lead);
-    // The traffic curve moves with the hour: step back until the drive lands on time.
-    for (let k = 0; k < 15 && leave + (price(legs[0], leave)?.minutes ?? 0) > at + 0.49; k++) leave--;
-    depart = Math.max(notBefore, leave);
-  }
-  const toFirst = hasStart ? price(legs[0], depart) : null;
-  if (hasStart && toFirst) priced[0] = toFirst;
-
-  const betweenOffset = hasStart ? 1 : 0;
-  const between = legs.slice(betweenOffset, legs.length - (hasEnd ? 1 : 0));
-
-  const rows: ScheduleRow[] = [];
-  const missedAnchors = new Set<string>();
-  const closedToday = new Set<string>();
-  let t = depart + (toFirst?.minutes ?? 0);
-  const lunchStop = lunchOff || dayStops.some((s) => s.type === "custom" && s.custom.kind === "lunch");
-  let lunch: Schedule["lunch"] = null;
-
-  stops.forEach((s, i) => {
-    if (i > 0) {
-      const hop = price(between[i - 1], t);
-      if (hop) priced[betweenOffset + i - 1] = hop;
-      t += hop?.minutes ?? 0;
-    }
-    // Lunch follows the route unless a time was stated for it ("noon in the valley").
-    const anchor = anchors[s.id];
-    if (anchor) {
-      const at = minutesOfDay(anchor);
-      // Whole minutes, as the card shows them: a stop locked at its own 2:12
-      // is on time when the drive lands at 2:12 and a few seconds.
-      if (at >= Math.round(t)) t = at;
-      else missedAnchors.add(s.id);
-    }
-    if (s.type === "account" && s.account.business_hours) {
-      const push = pushToOpenWindow(s.account.business_hours, dayISO, t);
-      if (push.state === "pushed") t = push.to;
-      else if (push.state === "closed_today") closedToday.add(s.id);
-    }
-    const kind = s.type === "custom" ? s.custom.kind : null;
-    const stay =
-      s.type === "custom" && typeof s.custom.minutes === "number"
-        ? s.custom.minutes
-        : kind === "lunch"
-          ? prefs.lunchMinutes
-          : kind === "hotel"
-            ? 0
-            : prefs.dwellMinutes;
-    // A stop with a stated time is where that time is spent (the noon call
-    // taken at the valley lunch), so a hold never pushes it.
-    if (kind !== "event" && !anchor) {
-      for (const h of holds) if (t < h.end && t + stay > h.start) t = h.end;
-    }
-    rows.push({ arrive: t, leave: t + stay, stay });
-    t += stay;
-    if (!lunch && !lunchStop && prefs.lunchMinutes > 0 && lunchDue(t)) {
-      lunch = { after: i };
-      t += prefs.lunchMinutes;
-    }
-  });
-
-  const endLeg = hasEnd ? price(legs[legs.length - 1], t) : null;
-  if (hasEnd && endLeg) priced[legs.length - 1] = endLeg;
-  for (let i = 0; i < legs.length; i++) if (!priced[i]) priced[i] = legs[i];
-
-  return { rows, finish: t + (endLeg?.minutes ?? 0), toFirst, end: endLeg, priced, depart, missedAnchors, closedToday, lunch };
-}
 
 const dayBtn = (active: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-transform active:scale-[0.97] ${
@@ -661,18 +558,27 @@ function RouteDay({
   const dayIndex = days.indexOf(activeDay);
   const prevDay = dayIndex > 0 ? days[dayIndex - 1] : null;
   const [myLoc, setMyLoc] = useState<RouteEndpoint | null>(null);
-  useEffect(() => {
-    locateMe().then((loc) => {
-      setMyLoc(loc);
-      // Saved, so the widget's next drive starts from here, not the last stop made.
-      if (loc)
-        apiFetch("/api/location", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ lat: loc.lat, lng: loc.lng }),
-        }).catch(() => {});
-    });
+  // True while the phone is finding itself: a locked time is not judged
+  // late from where the rep was an hour ago.
+  const [locating, setLocating] = useState(true);
+  const findMe = useCallback(async () => {
+    setLocating(true);
+    const loc = await locateMe();
+    setMyLoc(loc);
+    setLocating(false);
+    // Saved, so the widget's next drive starts from here, not the last stop made.
+    if (loc)
+      apiFetch("/api/location", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ lat: loc.lat, lng: loc.lng }),
+      }).catch(() => {});
+    return loc;
   }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void findMe();
+  }, [findMe]);
   // Where the rep is right now only matters on today's route. A future day
   // is planned: it leaves from the day before's end, or home, at 9.
   const here = activeDay === laTodayIso() ? myLoc : null;
@@ -720,6 +626,20 @@ function RouteDay({
     setDepartDay(activeDay);
     setDepart(departFor(activeDay));
   }
+  // Back on the screen: today's clock and place are read again.
+  const onBack = useRef(() => {});
+  useLayoutEffect(() => {
+    onBack.current = () => {
+      if (document.visibilityState !== "visible" || activeDay !== laTodayIso() || !onPhone()) return;
+      setDepart(departFor(activeDay));
+      void findMe();
+    };
+  });
+  useEffect(() => {
+    const on = () => onBack.current();
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
   const [prefs, setPrefsLocal] = useState<RouteSchedulePrefs>({ ...data.prefs, depart });
   // Saved prefs or a new departure time reset the local prefs, during render.
   const [prefsFrom, setPrefsFrom] = useState({ prefs: data.prefs, depart });
@@ -783,10 +703,9 @@ function RouteDay({
   // lands; the array reorders once, on drop.
   const listRef = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<{ id: string; dropIndex: number } | null>(null);
-  // The order the rep last dragged the day into. The automatic placement
-  // below never moves a stop in an order he set by hand; a late stop there
-  // shows late and stays where he put it.
-  const handOrder = useRef<{ day: string; ids: string } | null>(null);
+  // The stop the rep last dragged: when a locked time needs stops moved
+  // behind it, this one is the last to go.
+  const lastDragged = useRef<string | null>(null);
   function dropIndexAt(clientY: number, excludeId: string): number {
     const items = listRef.current ? Array.from(listRef.current.querySelectorAll<HTMLLIElement>("li[data-stop-id]")) : [];
     for (let i = 0; i < items.length; i++) {
@@ -858,7 +777,7 @@ function RouteDay({
     filtered.splice(insertAt, 0, drag.id);
     setDrag(null);
     if (filtered.some((id, i) => id !== ids[i])) {
-      handOrder.current = { day: activeDay, ids: filtered.join("|") };
+      lastDragged.current = drag.id;
       reorder(filtered);
     }
   }
@@ -980,67 +899,57 @@ function RouteDay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lunchAfter, activeDay, settled, legState]);
 
-  // A stop with a locked time that the order makes late (a stop added or
-  // moved ahead of it, a lock set where the day cannot reach it) goes in
-  // where its time can be kept, earlier, never later. If it is still late
-  // there, the stops ahead of it cannot all fit before it: the lowest
-  // potential one that is not held goes to the back of the day, one per
-  // pass, until the locked time is kept. Settles: a locked stop only ever
-  // moves earlier and every pass leaves one fewer stop ahead of it.
+  /** The day as the planner prices it: the same clock the rows show. */
+  function dayPlan(leg: DayPlan["leg"], over: Partial<DayPlan> = {}): DayPlan {
+    return {
+      leg,
+      start: routeStart,
+      end,
+      prefs,
+      dayISO: activeDay,
+      times: stopTimes,
+      lunchOff,
+      dayStops: stops,
+      holds: calDay.holds,
+      notBefore: activeDay === laTodayIso() ? minutesOfDay(nowHHMM()) : 0,
+      ...over,
+    };
+  }
+  /** A planned order as the day's list: what is done stays first, stops moved
+   *  to SDR keep their crossed-off rows at the end, nothing is dropped. */
+  function draftOf(order: RouteStopView[], from: RouteDraftEntry[] = draft): RouteDraftEntry[] {
+    const idOf = (e: RouteDraftEntry) => (typeof e === "string" ? e : e.id);
+    const byId = new Map(from.map((e) => [idOf(e), e]));
+    const planned = new Set(order.map((s) => s.id));
+    const made = live ? from.filter((e) => doneIds.has(idOf(e)) && !planned.has(idOf(e))) : [];
+    const rest = from.filter((e) => !planned.has(idOf(e)) && !made.includes(e));
+    return [...made, ...order.map((s) => byId.get(s.id)).filter((e): e is RouteDraftEntry => e !== undefined), ...rest];
+  }
+  const draftRef = useRef(draft);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  });
+
+  // A locked time never gives way. Whatever put the day in this order (a
+  // drag, a stop added or marked done, a lock just set), the stops that make
+  // a locked one late go behind it; one that cannot be reached goes next.
+  // Today is judged from the phone, never from a computer somewhere else.
   const lateKey = schedule ? [...schedule.missedAnchors].sort().join("|") : "";
   useEffect(() => {
-    if (!settled || !lateKey || legState !== "ok" || activeDay < laTodayIso()) return;
-    const late = new Set(lateKey.split("|"));
-    const idOf = (e: RouteDraftEntry) => (typeof e === "string" ? e : e.id);
-    const hand = handOrder.current;
-    if (hand && hand.day === activeDay && hand.ids === stops.map((x) => x.id).join("|")) return;
-    const now = activeDay === laTodayIso() ? minutesOfDay(nowHHMM()) : 0;
-    const timed = draft
-      .filter((e) => late.has(idOf(e)) && !doneIds.has(idOf(e)) && stopTimes[idOf(e)])
-      .map((e) => ({ entry: e, at: minutesOfDay(stopTimes[idOf(e)]) }))
-      .filter((x) => x.at > now);
-    if (timed.length === 0) return;
-
-    const moving = new Set(timed.map((x) => idOf(x.entry)));
-    const head = live ? draft.filter((e) => doneIds.has(idOf(e))) : [];
-    const rest = draft.filter((e) => !moving.has(idOf(e)) && !head.includes(e));
-    const pointOfRouted = (e: RouteDraftEntry) => (movedIds.has(idOf(e)) ? null : pointOfEntry(e));
-    const next = [
-      ...head,
-      ...placeByTime(rest, timed, pointOfRouted, routeStart, minutesOfDay(prefs.depart), prefs.dwellMinutes, timeOfEntry),
-    ];
-    const earlier = timed.every((x) => next.indexOf(x.entry) <= draft.indexOf(x.entry));
-    if (earlier && (next.length !== draft.length || next.some((e, i) => e !== draft[i]))) {
-      patchDraft(activeDay, next);
-      return;
-    }
-
-    // Still late where it can go: the earliest late stop sets the cut, and a
-    // stop ahead of it that holds no time of its own goes to the back.
-    const firstLate = Math.min(...timed.map((x) => routedIndex.get(idOf(x.entry)) ?? Infinity));
-    const candidates = routed.slice(0, Number.isFinite(firstLate) ? firstLate : 0).filter(
-      (r): r is Extract<RouteStopView, { type: "account" }> => r.type === "account" && !doneIds.has(r.id) && !timeOfEntry(r.id),
-    );
-    if (candidates.length === 0) return;
-    const pick = [...candidates].sort(
-      (x, y) =>
-        tierRank(y.account.tier) - tierRank(x.account.tier) ||
-        (x.account.trailing_12m_revenue ?? 0) - (y.account.trailing_12m_revenue ?? 0) ||
-        (x.account.lifetime_revenue ?? 0) - (y.account.lifetime_revenue ?? 0),
-    )[0];
-    const moved = draft.find((e) => idOf(e) === pick.id);
-    if (!moved) return;
-    const without = draft.filter((e) => e !== moved);
-    // The back of the day is before the night's hotel, when the day ends at one.
-    let back = without.length;
-    while (back > 0) {
-      const e = without[back - 1];
-      if (typeof e === "string" || e.kind !== "hotel") break;
-      back--;
-    }
-    patchDraft(activeDay, [...without.slice(0, back), moved, ...without.slice(back)]);
+    if (!settled || !lateKey || legState !== "ok" || busy || activeDay < laTodayIso()) return;
+    if (activeDay === laTodayIso() && (locating || (live && !onPhone()))) return;
+    let current = true;
+    void (async () => {
+      const leg = await roadTable([...(routeStart ? [routeStart] : []), ...routed, ...(end ? [end] : [])]);
+      if (!current) return;
+      const next = keepLocks(routed, dayPlan(leg), lastDragged.current);
+      if (next !== routed) patchDraft(activeDay, draftOf(next));
+    })();
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lateKey, legState, pathKey, activeDay, settled]);
+  }, [lateKey, legState, pathKey, activeDay, settled, busy, locating, stopTimes, draft]);
 
   /** Back on the drive; its SDR call is skipped, and it is never moved again
    *  that day. */
@@ -1062,21 +971,6 @@ function RouteDay({
     [],
   );
   const stableMoveToDay = useCallback((id: string, day: string) => mapHandlers.current.moveAccountToDay(id, day), []);
-
-  async function costMatrix(points: { lat: number; lng: number }[]): Promise<Matrix> {
-    try {
-      const res = await apiFetch("/api/route/drive", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ points, mode: "matrix" }),
-      });
-      const j = await res.json();
-      if (j.ok && j.matrix) return j.matrix as Matrix;
-    } catch {
-      // fall through to the straight-line fallback below
-    }
-    return haversineMatrix(points);
-  }
 
   /** A Lunch with no place picked yet sits wherever it falls: moved behind
    *  another stop, it takes that stop's spot and area, so the route bends
@@ -1153,10 +1047,18 @@ function RouteDay({
     }
     setBusy(true);
     try {
-      const points = [...(start ? [start] : []), ...stops, ...(end ? [end] : []), { lat, lng }];
-      const matrix = await costMatrix(points);
-      const gap = cheapestGap(matrix, stops.length, start !== null, end !== null);
-      const next = [...draft];
+      const leg = await roadTable([...(start ? [start] : []), ...(routeStart ? [routeStart] : []), ...stops, ...(end ? [end] : []), { lat, lng }]);
+      const from = draftRef.current;
+      const a = typeof entry === "string" ? accountsById.get(entry) : null;
+      const view: RouteStopView | null =
+        typeof entry !== "string" ? { id: entry.id, lat, lng, type: "custom", custom: entry } : a ? { id: a.id, lat, lng, type: "account", account: a } : null;
+      if (view && routed.some((s) => lockOf(stopTimes, s.id) !== null)) {
+        patchDraft(activeDay, draftOf(placeStop(routed, view, dayPlan(leg, { dayStops: [...stops, view] })), [...from, entry]));
+        return;
+      }
+      const points: Pt[] = [...(start ? [start] : []), ...stops, ...(end ? [end] : []), { lat, lng }];
+      const gap = cheapestGap(points.map((p) => points.map((q) => leg(p, q).miles)), stops.length, start !== null, end !== null);
+      const next = [...from];
       next.splice(gap, 0, entry);
       patchDraft(activeDay, next);
     } finally {
@@ -1214,7 +1116,7 @@ function RouteDay({
   /** A stop's locked time, set or changed on its card: the stop goes where
    *  that time falls in the day and the clock holds it. Clearing it unlocks
    *  the stop, except a calendar event, whose time is the calendar's. */
-  function setLockedTime(id: string, hhmm: string | null) {
+  async function setLockedTime(id: string, hhmm: string | null) {
     const entry = draft.find((e) => (typeof e === "string" ? e === id : e.id === id));
     if (!entry) return;
     const calId = typeof entry !== "string" ? entry.calendarId : undefined;
@@ -1233,17 +1135,17 @@ function RouteDay({
       patchTimes(activeDay, times);
       return;
     }
-    const rest = draft.filter((e) => e !== entry);
-    const placed = placeByTime(
-      rest,
-      [{ entry, at: minutesOfDay(hhmm) }],
-      pointOfEntry,
-      start,
-      minutesOfDay(stopTimes[DEPART_KEY] ?? data.prefs.depart),
-      prefs.dwellMinutes,
-      timeOfEntry,
-    );
-    patchDraftAndTimes(activeDay, placed, times);
+    const stop = routed.find((s) => s.id === id);
+    // The time shows at once; the order follows when the roads answer.
+    patchTimes(activeDay, times);
+    if (!stop) return;
+    setBusy(true);
+    try {
+      const leg = await roadTable([...(routeStart ? [routeStart] : []), ...routed, ...(end ? [end] : [])]);
+      patchDraft(activeDay, draftOf(placeStop(routed, stop, dayPlan(leg, { times })), draftRef.current));
+    } finally {
+      setBusy(false);
+    }
   }
   /** One tap: holds the stop at the time it already shows. The order stays as
    *  it is, and the second tap lets the time follow the route again. */
@@ -1278,7 +1180,10 @@ function RouteDay({
         next.delete(id);
         return next;
       });
-      if (day === laTodayIso()) setDepart(nowHHMM());
+      if (day === laTodayIso()) {
+        setDepart(nowHHMM());
+        void findMe();
+      }
       setData((prev) => {
         const nextDone = Array.from(new Set([...(prev.done[day] ?? []), id]));
         postJson("/api/route/done", { day, done: nextDone }).catch(() => {});
@@ -1341,51 +1246,19 @@ function RouteDay({
   }
 
   async function optimize() {
-    const driven = stops.filter((s) => !movedIds.has(s.id));
-    if (driven.length < 3) return;
+    if (routed.length < 2) return;
     setBusy(true);
     try {
-      const points = [...(start ? [start] : []), ...driven, ...(end ? [end] : [])];
-      const matrix = await costMatrix(points);
-      const order = optimizedStopOrder(matrix, driven.length, start !== null, end !== null);
-      // Stops moved to SDR keep their crossed-off rows, at the end.
-      const ids = [...order.map((i) => driven[i].id), ...stops.filter((s) => movedIds.has(s.id)).map((s) => s.id)];
-      // A stop with a locked time (a calendar stop, a locked account) keeps
-      // it: the rest are ordered, then it goes back in where its time can
-      // be kept.
-      const byId = new Map(draft.map((e) => [typeof e === "string" ? e : e.id, e]));
-      const isTimed = (e: RouteDraftEntry) => (typeof e !== "string" && !!e.calendarId) || timeOfEntry(e) !== null;
-      const timed = draft.filter(isTimed);
-      if (timed.length === 0) {
-        reorder(ids);
-        return;
-      }
-      const rest = ids.map((id) => byId.get(id)!).filter((e) => e && !isTimed(e));
-      const placed = placeByTime(
-        rest,
-        timed.map((e) => ({ entry: e, at: timeOfEntry(e) ?? 0 })),
-        pointOfEntry,
-        start,
-        minutesOfDay(stopTimes[DEPART_KEY] ?? data.prefs.depart),
-        prefs.dwellMinutes,
-        timeOfEntry,
-      );
-      // A locked stop that opens the day is where the day really starts (the
-      // leave time moves back to meet it), so the rest is ordered from there.
-      const first = placed[0];
-      const from = first && timed.length === 1 && isTimed(first) ? pointOfEntry(first) : null;
-      const after = placed.slice(1).filter((e) => !movedIds.has(typeof e === "string" ? e : e.id));
-      if (from && after.length >= 2) {
-        const afterPts = after.map(pointOfEntry);
-        if (afterPts.every(Boolean)) {
-          const m = await costMatrix([from, ...(afterPts as { lat: number; lng: number }[]), ...(end ? [end] : [])]);
-          const o = optimizedStopOrder(m, after.length, true, end !== null);
-          const crossed = placed.slice(1).filter((e) => movedIds.has(typeof e === "string" ? e : e.id));
-          patchDraft(activeDay, [first, ...o.map((i) => after[i]), ...crossed]);
-          return;
-        }
-      }
-      patchDraft(activeDay, placed);
+      // Today is planned from where the rep is now, not where the day began.
+      const today = activeDay === laTodayIso();
+      const loc = today && onPhone() ? await findMe() : null;
+      const from = loc && (live || !data.startByDay[activeDay]) ? loc : routeStart;
+      const departNow = today ? departFor(activeDay) : prefs.depart;
+      if (today) setDepart(departNow);
+      const leg = await roadTable([...(from ? [from] : []), ...routed, ...(end ? [end] : [])]);
+      const order = optimizeDay(routed, dayPlan(leg, { start: from, prefs: { ...prefs, depart: departNow } }));
+      lastDragged.current = null;
+      patchDraft(activeDay, draftOf(order, draftRef.current));
     } finally {
       setBusy(false);
     }
@@ -1492,7 +1365,7 @@ function RouteDay({
 
       {stops.length > 0 && (
         <div className="flex items-center gap-2">
-          <button type="button" onClick={optimize} disabled={busy || stops.length < 3} className={iconBtn}>
+          <button type="button" onClick={optimize} disabled={busy || routed.length < 2} className={iconBtn}>
             <Ico name="gauge" size={14} />
             {busy ? "Working it out" : "Optimize route"}
           </button>
@@ -1531,6 +1404,9 @@ function RouteDay({
               const hours = a ? (activeDay === laTodayIso() ? hoursStatusNow(a.business_hours) : hoursOnDay(a.business_hours, activeDay)) : null;
               const closed = schedule?.closedToday.has(s.id);
               const missedAnchor = schedule?.missedAnchors.has(s.id);
+              // Late even with nothing ahead of it but other locked stops: it
+              // cannot be reached by its time, and the row says so.
+              const unreachable = missedAnchor && ri !== undefined && routed.slice(0, ri).every((x) => lockOf(stopTimes, x.id) !== null);
               const dropBefore = drag && drag.dropIndex === i && drag.id !== s.id;
               const dropAtEnd = drag && drag.dropIndex === stops.length && i === stops.length - 1;
               const lockedAt = /^\d{1,2}:\d{2}$/.test(stopTimes[s.id] ?? "") ? stopTimes[s.id] : null;
@@ -1619,7 +1495,7 @@ function RouteDay({
                             {CUSTOM_STOP_LABEL[c.kind]}
                           </span>
                         )}
-                        {row && lockedAt && missedAnchor && (
+                        {row && lockedAt && missedAnchor && !unreachable && (
                           <span className="text-[17px] font-bold tabular-nums text-[#14201B]">{clock(row.arrive)}</span>
                         )}
                         {closed && (
@@ -1629,7 +1505,11 @@ function RouteDay({
                           <span className="rounded bg-[#F6E4DF] px-1.5 py-0.5 text-[10.5px] font-medium text-[#8A3B2E]">past 3 PM</span>
                         )}
                         {missedAnchor && (
-                          <span className="rounded bg-[#F6E4DF] px-1.5 py-0.5 text-[10.5px] font-medium text-[#8A3B2E]">later than stated time</span>
+                          <span className="rounded bg-[#F6E4DF] px-1.5 py-0.5 text-[10.5px] font-medium text-[#8A3B2E]">
+                            {unreachable && row && lockedAt
+                              ? `can't make ${clock(minutesOfDay(lockedAt))}, earliest ${clock(row.arrive)}`
+                              : "later than stated time"}
+                          </span>
                         )}
                         {hours && (
                           <span className={`text-[12px] font-medium ${hours.open ? "text-[#2C6A46]" : "text-[#8A928C]"}`}>{hours.label}</span>
@@ -2018,6 +1898,11 @@ function nowHHMM(): string {
 
 // Through the native plugin, like every other location read: in the app it
 // rides the app's own location permission, so the web view never asks again.
+/** The phone app, or a phone's browser. */
+function onPhone(): boolean {
+  return Capacitor.isNativePlatform() || /iPhone|Android.*Mobile/.test(navigator.userAgent);
+}
+
 function locateMe(): Promise<RouteEndpoint | null> {
   return Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 })
     .then((p) => ({ label: "My location", address: "Current location", lat: p.coords.latitude, lng: p.coords.longitude }))

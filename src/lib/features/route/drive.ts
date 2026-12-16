@@ -83,12 +83,13 @@ export async function routeDriveLegs(points: { lat: number; lng: number }[]): Pr
   return (await routeDriveShape(points))?.legs ?? null;
 }
 
-export async function routeDriveMatrix(points: { lat: number; lng: number }[]): Promise<number[][] | null> {
+/** The leg from every point to every other, free-flow minutes and miles. */
+export async function routeDriveMatrix(points: { lat: number; lng: number }[]): Promise<DriveLeg[][] | null> {
   if (points.length < 2 || points.length > MAX_STOPS) return null;
   if (points.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return null;
 
   const path = points.map((p) => `${p.lng},${p.lat}`).join(";");
-  const url = `${OSRM}/table/v1/driving/${path}?annotations=distance`;
+  const url = `${OSRM}/table/v1/driving/${path}?annotations=distance,duration`;
 
   let res: Response;
   try {
@@ -98,17 +99,20 @@ export async function routeDriveMatrix(points: { lat: number; lng: number }[]): 
   }
   if (!res.ok) return null;
 
-  let data: { code?: string; distances?: (number | null)[][] };
+  type Table = (number | null)[][];
+  let data: { code?: string; distances?: Table; durations?: Table };
   try {
     data = await res.json();
   } catch {
     return null;
   }
-  if (data.code !== "Ok" || !Array.isArray(data.distances)) return null;
-  if (data.distances.length !== points.length) return null;
-  for (const row of data.distances) {
-    if (!Array.isArray(row) || row.length !== points.length) return null;
-    if (row.some((v) => typeof v !== "number" || !Number.isFinite(v))) return null;
-  }
-  return data.distances as number[][];
+  if (data.code !== "Ok") return null;
+  const n = points.length;
+  const whole = (t: Table | undefined): t is number[][] =>
+    Array.isArray(t) && t.length === n && t.every((r) => Array.isArray(r) && r.length === n && r.every((v) => typeof v === "number" && Number.isFinite(v)));
+  const { distances, durations } = data;
+  if (!whole(distances) || !whole(durations)) return null;
+  return durations.map((row, i) =>
+    row.map((sec, j) => ({ minutes: (sec * TRAFFIC_FACTOR) / 60, freeFlowMinutes: sec / 60, miles: distances[i][j] / 1609.344 })),
+  );
 }
